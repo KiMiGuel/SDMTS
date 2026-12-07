@@ -1,0 +1,80 @@
+"""Command-line interface for quick use without an MCP client."""
+from __future__ import annotations
+
+import argparse
+import sys
+
+from . import service
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="mts-mcp", description="San Diego MTS transit tools")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p = sub.add_parser("plan", help="plan a trip between two places")
+    p.add_argument("origin")
+    p.add_argument("destination")
+    p.add_argument("--date", help="YYYY-MM-DD (default today)")
+    p.add_argument("--time", help="HH:MM (default now)")
+    p.add_argument("--arrive-by", default="", help="latest acceptable arrival, e.g. 'tomorrow 17:30'")
+    p.add_argument("--alternatives", type=int, default=3)
+
+    g = sub.add_parser("geocode", help="resolve an address or place")
+    g.add_argument("query")
+
+    n = sub.add_parser("stops", help="stops near a place")
+    n.add_argument("location")
+    n.add_argument("--radius", type=int, default=800)
+
+    r = sub.add_parser("routes", help="list routes")
+    r.add_argument("query", nargs="?", default="")
+
+    d = sub.add_parser("departures", help="next departures from a stop")
+    d.add_argument("stop")
+    d.add_argument("--route", default="")
+    d.add_argument("--at", default="now")
+    d.add_argument("--limit", type=int, default=10)
+
+    sub.add_parser("status", help="GTFS index and configuration status")
+    sub.add_parser("refresh", help="re-download and re-index the GTFS feed")
+    sub.add_parser("serve", help="run the MCP server on stdio")
+
+    args = ap.parse_args(argv)
+
+    try:
+        if args.cmd == "plan":
+            depart = "now"
+            if args.date or args.time:
+                depart = f"{args.date or 'today'} {args.time or '08:00'}".strip()
+            print(service.plan_trip_text(
+                args.origin, args.destination, depart, args.arrive_by, args.alternatives))
+        elif args.cmd == "geocode":
+            print(service.geocode_text(args.query))
+        elif args.cmd == "stops":
+            print(service.nearby_stops_text(args.location, args.radius))
+        elif args.cmd == "routes":
+            print(service.routes_text(args.query))
+        elif args.cmd == "departures":
+            print(service.departures_text(args.stop, args.route, args.at, args.limit))
+        elif args.cmd == "status":
+            print(service.status_text())
+        elif args.cmd == "refresh":
+            from .gtfs import build_db, download_feed
+
+            download_feed(force=True)
+            path = build_db(force=True)
+            print(f"rebuilt {path}")
+        elif args.cmd == "serve":
+            from .server import main as serve
+
+            serve()
+    except (ValueError, KeyboardInterrupt) as exc:
+        if isinstance(exc, KeyboardInterrupt):
+            return 130
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
