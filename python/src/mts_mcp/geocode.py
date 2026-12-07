@@ -1,15 +1,19 @@
 """Geocoding via MTS stop names first, then OpenStreetMap Nominatim."""
 from __future__ import annotations
 
-import json
-import time
-import urllib.parse
-import urllib.request
 from dataclasses import dataclass
+
+from geopy.extra.rate_limiter import RateLimiter
+from geopy.geocoders import Nominatim
 
 from . import config
 
-_last_call = 0.0
+# San Diego County bias as (lat, lon) corners; Nominatim treats it as a hint.
+_VIEWBOX = [(32.40, -117.45), (33.25, -116.55)]
+
+_geocoder = Nominatim(user_agent=config.USER_AGENT, timeout=20)
+# Nominatim's usage policy: at most one request per second.
+_geocode = RateLimiter(_geocoder.geocode, min_delay_seconds=1.1)
 
 
 @dataclass
@@ -22,26 +26,19 @@ class Place:
 
 
 def _nominatim(query: str, limit: int) -> list[Place]:
-    global _last_call
-    wait = 1.1 - (time.monotonic() - _last_call)
-    if wait > 0:
-        time.sleep(wait)
-    params = {
-        "format": "jsonv2",
-        "q": query,
-        "limit": str(limit),
-        # bias results toward San Diego county without hard-bounding
-        "viewbox": "-117.45,32.40,-116.55,33.25",
-    }
-    url = "https://nominatim.openstreetmap.org/search?" + urllib.parse.urlencode(params)
-    req = urllib.request.Request(url, headers={"User-Agent": config.USER_AGENT})
     try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            data = json.loads(resp.read().decode())
+        results = _geocode(query, exactly_one=False, limit=limit, viewbox=_VIEWBOX)
     except Exception:
         return []
-    _last_call = time.monotonic()
-    return [Place(r["display_name"], float(r["lat"]), float(r["lon"]), "address") for r in data]
+    if not results:
+        return []
+    if not isinstance(results, list):
+        results = [results]
+    return [
+        Place(r.address, r.latitude, r.longitude, "address")
+        for r in results
+        if r.latitude is not None and r.longitude is not None
+    ]
 
 
 def geocode(query: str, feed=None, limit: int = 5) -> list[Place]:

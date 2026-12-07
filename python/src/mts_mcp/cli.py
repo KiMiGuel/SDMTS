@@ -22,6 +22,15 @@ def main(argv: list[str] | None = None) -> int:
     g = sub.add_parser("geocode", help="resolve an address or place")
     g.add_argument("query")
 
+    mp = sub.add_parser("map", help="plan a trip and render it as an interactive map")
+    mp.add_argument("origin")
+    mp.add_argument("destination")
+    mp.add_argument("--date", help="YYYY-MM-DD (default today)")
+    mp.add_argument("--time", help="HH:MM (default now)")
+    mp.add_argument("--arrive-by", default="", help="latest acceptable arrival, e.g. 'tomorrow 17:30'")
+    mp.add_argument("--out", default="", help="output HTML path (default: cache dir)")
+    mp.add_argument("--open", action="store_true", dest="open_map", help="open the map in a browser")
+
     n = sub.add_parser("stops", help="stops near a place")
     n.add_argument("location")
     n.add_argument("--radius", type=int, default=800)
@@ -50,6 +59,18 @@ def main(argv: list[str] | None = None) -> int:
                 args.origin, args.destination, depart, args.arrive_by, args.alternatives))
         elif args.cmd == "geocode":
             print(service.geocode_text(args.query))
+        elif args.cmd == "map":
+            depart = "now"
+            if args.date or args.time:
+                depart = f"{args.date or 'today'} {args.time or '08:00'}".strip()
+            path, summary = service.plan_trip_map(
+                args.origin, args.destination, depart, args.arrive_by, args.out)
+            print(f"Map saved to {path}")
+            print(summary)
+            if args.open_map:
+                import webbrowser
+
+                webbrowser.open(path.as_uri())
         elif args.cmd == "stops":
             print(service.nearby_stops_text(args.location, args.radius))
         elif args.cmd == "routes":

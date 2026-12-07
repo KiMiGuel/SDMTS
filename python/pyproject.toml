@@ -1,10 +1,12 @@
 [project]
 name = "mts-mcp"
-version = "0.1.0"
+version = "1.0.0"
 description = "MCP server for San Diego MTS: GTFS routing, geocoding, OneBusAway real-time"
 requires-python = ">=3.10"
 dependencies = [
     "mcp>=2",
+    "geopy>=2.4",
+    "folium>=0.17",
 ]
 
 [project.scripts]

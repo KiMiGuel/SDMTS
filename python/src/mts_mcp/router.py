@@ -63,6 +63,8 @@ class Leg:
     route: str = ""
     headsign: str = ""
     trip_id: str = ""
+    from_stop_id: str = ""
+    to_stop_id: str = ""
 
 
 @dataclass
@@ -179,7 +181,9 @@ def _search(
         return None
 
     arrive, sid, egress_m = chosen
-    legs: list[Leg] = [Leg("walk", name[sid], "destination", best[sid], arrive, egress_m)]
+    legs: list[Leg] = [
+        Leg("walk", name[sid], "destination", best[sid], arrive, egress_m, from_stop_id=sid)
+    ]
     while sid in parent:
         p = parent[sid]
         if p[0] == "ride":
@@ -189,16 +193,24 @@ def _search(
                 Leg(
                     "ride", name[board_stop], name[sid], board_dep, best[sid],
                     route=meta["route_short"], headsign=meta["headsign"], trip_id=tid,
+                    from_stop_id=board_stop, to_stop_id=sid,
                 )
             )
             sid = board_stop
         elif p[0] == "walk":
             _, from_stop, dist = p
-            legs.append(Leg("walk", name[from_stop], name[sid], best[from_stop], best[sid], dist))
+            legs.append(
+                Leg(
+                    "walk", name[from_stop], name[sid], best[from_stop], best[sid], dist,
+                    from_stop_id=from_stop, to_stop_id=sid,
+                )
+            )
             sid = from_stop
         else:  # origin
             _, to_stop, dist = p
-            legs.append(Leg("walk", "origin", name[to_stop], depart, best[to_stop], dist))
+            legs.append(
+                Leg("walk", "origin", name[to_stop], depart, best[to_stop], dist, to_stop_id=to_stop)
+            )
             break
     legs.reverse()
 
@@ -208,6 +220,7 @@ def _search(
             merged[-1].to_name = leg.to_name
             merged[-1].arrive = leg.arrive
             merged[-1].distance_m += leg.distance_m
+            merged[-1].to_stop_id = leg.to_stop_id
         else:
             merged.append(leg)
     return Itinerary(merged)

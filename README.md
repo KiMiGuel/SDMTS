@@ -11,6 +11,7 @@ address geocoding, and OneBusAway real-time arrivals.
   MTS stop names before hitting the network.
 - **Real-time** - OneBusAway arrivals once `OBA_BASE_URL` and `OBA_API_KEY`
   are configured (MTS developer key required).
+- **Trip maps** - renders an itinerary as an interactive HTML map (folium).
 - Works fully offline for schedules once the GTFS feed is cached.
 
 ## Quickstart (Python)
@@ -20,11 +21,24 @@ cd python
 uv venv && source .venv/bin/activate
 uv pip install -e . pytest
 mts-mcp plan "Otay Mesa Transit Center" "Iris Avenue Transit Center" --time 08:00
+mts-mcp map "Otay Mesa Transit Center" "Iris Avenue Transit Center" --time 08:00 --open
 mts-mcp serve          # run as an MCP server (stdio)
 ```
 
 The first run downloads the MTS GTFS feed (about 15 MB) and indexes it into
 SQLite under `~/.cache/mts-oba-mcp/`. Set `MTS_MCP_DATA` to change that.
+
+## Quickstart (npm)
+
+The npm package is a thin launcher for the same Python implementation:
+
+```sh
+npx -y mts-oba-mcp      # run the MCP server on stdio
+npx mts-oba-mcp plan "Otay Mesa Transit Center" "Iris Avenue Transit Center" --time 08:00
+```
+
+It looks for `mts-mcp` on PATH, then a Python install of `mts_mcp`, then `uvx`
+(which fetches the package from PyPI). Requires Node 18+ and Python 3.10+.
 
 ## Environment
 

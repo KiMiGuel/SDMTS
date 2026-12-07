@@ -52,6 +52,17 @@ def next_departures(stop: str, route: str = "", at: str = "now", limit: int = 10
 
 
 @mcp.tool()
+def trip_map(origin: str, destination: str, depart_at: str = "now", arrive_by: str = "", out_path: str = "") -> str:
+    """Plan an MTS trip and render it as an interactive HTML map.
+
+    Returns the saved map path plus the itinerary. out_path overrides the
+    default location under the cache directory.
+    """
+    path, summary = service.plan_trip_map(origin, destination, depart_at, arrive_by, out_path)
+    return f"Map saved to {path}\n\n{summary}"
+
+
+@mcp.tool()
 def feed_status() -> str:
     """Show GTFS feed version, index location, and OneBusAway configuration status."""
     return service.status_text()

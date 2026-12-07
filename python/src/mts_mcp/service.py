@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 
 from . import geocode as geo
 from . import oba
 from . import router
 from .fmt import fmt_time, fmt_walk, fmt_itinerary
 from .gtfs import Feed
+from .mapviz import render_trip_map
 from .router import StopIndex, haversine
 from .timeutil import now, parse_when
 
@@ -80,17 +82,44 @@ def routes_text(query: str = "") -> str:
     return "\n".join(lines)
 
 
+def _stop_ids(place: geo.Place, feed: Feed) -> list[str]:
+    """All stop ids for a resolved place, busiest platform first.
+
+    Station names span several stop entries (e.g. America Plaza has a bus stop
+    with no service and two Trolley platforms), so departures must merge them.
+    """
+    if not place.stop_id:
+        nearest = min(feed.stops(), key=lambda s: haversine(place.lat, place.lon, s[2], s[3]))
+        return [nearest[0]]
+    row = feed.stop(place.stop_id)
+    if not row:
+        return [place.stop_id]
+    siblings = [
+        r[0]
+        for r in feed.conn.execute(
+            """SELECT s.stop_id FROM stops s
+               LEFT JOIN stop_times st ON st.stop_id = s.stop_id
+               WHERE s.name=? GROUP BY s.stop_id
+               ORDER BY COUNT(st.trip_id) DESC, s.stop_id""",
+            (row[1],),
+        )
+    ]
+    return siblings or [place.stop_id]
+
+
 def departures_text(stop_query: str, route: str = "", at: str = "now", limit: int = 10) -> str:
     feed = _feed()
     try:
         place = _resolve(stop_query, feed)
-        stop_id = place.stop_id
-        stop_name = place.label
-        if not stop_id:
-            nearest = min(feed.stops(), key=lambda s: haversine(place.lat, place.lon, s[2], s[3]))
-            stop_id, stop_name = nearest[0], nearest[1]
+        stop_ids = _stop_ids(place, feed)
+        stop_id = stop_ids[0]
+        stop_name = place.label if place.stop_id else feed.stop(stop_id)[1]
         d, secs = parse_when(at)
-        rows = feed.departures(stop_id, d, secs, limit, route)
+        rows: list[tuple] = []
+        for sid in stop_ids:
+            rows.extend(feed.departures(sid, d, secs, limit, route))
+        rows.sort(key=lambda r: r[2])
+        rows = rows[:limit]
     finally:
         feed.close()
     lines = [f"Departures from {stop_name} on {d:%a %b %d} after {fmt_time(secs)}:"]
@@ -118,6 +147,35 @@ def departures_text(stop_query: str, route: str = "", at: str = "now", limit: in
     return "\n".join(lines)
 
 
+def _plan_itineraries(
+    feed: Feed,
+    origin: str,
+    destination: str,
+    depart_at: str,
+    arrive_by: str,
+    alternatives: int,
+) -> tuple[geo.Place, geo.Place, list[router.Itinerary], str]:
+    o = _resolve(origin, feed)
+    dst = _resolve(destination, feed)
+    o_pt, d_pt = (o.lat, o.lon), (dst.lat, dst.lon)
+    if arrive_by:
+        target_date, target = parse_when(arrive_by)
+        best = None
+        t = max(0, target - 4 * 3600)
+        while t <= target:
+            its = router.plan(feed, o_pt, d_pt, target_date, t, limit=1)
+            if its and its[0].arrive <= target:
+                best = its[0]
+            t += 300
+        itineraries = [best] if best else []
+        header = f"Arrive by {fmt_time(target)} on {target_date:%a %b %d}"
+    else:
+        when_date, secs = parse_when(depart_at)
+        itineraries = router.plan(feed, o_pt, d_pt, when_date, secs, limit=max(1, alternatives))
+        header = f"Departing {fmt_time(secs)} on {when_date:%a %b %d}"
+    return o, dst, itineraries, header
+
+
 def plan_trip_text(
     origin: str,
     destination: str,
@@ -127,24 +185,9 @@ def plan_trip_text(
 ) -> str:
     feed = _feed()
     try:
-        o = _resolve(origin, feed)
-        dst = _resolve(destination, feed)
-        o_pt, d_pt = (o.lat, o.lon), (dst.lat, dst.lon)
-        if arrive_by:
-            target_date, target = parse_when(arrive_by)
-            best = None
-            t = max(0, target - 4 * 3600)
-            while t <= target:
-                its = router.plan(feed, o_pt, d_pt, target_date, t, limit=1)
-                if its and its[0].arrive <= target:
-                    best = its[0]
-                t += 300
-            itineraries = [best] if best else []
-            header = f"Arrive by {fmt_time(target)} on {target_date:%a %b %d}"
-        else:
-            when_date, secs = parse_when(depart_at)
-            itineraries = router.plan(feed, o_pt, d_pt, when_date, secs, limit=max(1, alternatives))
-            header = f"Departing {fmt_time(secs)} on {when_date:%a %b %d}"
+        o, dst, itineraries, header = _plan_itineraries(
+            feed, origin, destination, depart_at, arrive_by, alternatives
+        )
     finally:
         feed.close()
 
@@ -156,6 +199,34 @@ def plan_trip_text(
         lines.append(fmt_itinerary(it, n))
         lines.append("")
     return "\n".join(lines).rstrip()
+
+
+def plan_trip_map(
+    origin: str,
+    destination: str,
+    depart_at: str = "now",
+    arrive_by: str = "",
+    out_path: str = "",
+) -> tuple[Path, str]:
+    """Plan a trip, render the first itinerary to an HTML map, return (path, summary)."""
+    feed = _feed()
+    try:
+        o, dst, itineraries, header = _plan_itineraries(
+            feed, origin, destination, depart_at, arrive_by, 1
+        )
+        if not itineraries:
+            raise ValueError("No route found. Try widening the walk radius or another time.")
+        path = render_trip_map(
+            feed,
+            itineraries[0],
+            (o.label, o.lat, o.lon),
+            (dst.label, dst.lat, dst.lon),
+            out_path or None,
+        )
+    finally:
+        feed.close()
+    summary = f"{o.label} -> {dst.label}\n{header}\n\n{fmt_itinerary(itineraries[0])}"
+    return path, summary
 
 
 def status_text() -> str:

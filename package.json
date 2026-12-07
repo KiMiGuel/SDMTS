@@ -1,0 +1,28 @@
+{
+  "name": "mts-oba-mcp",
+  "version": "1.0.0",
+  "description": "MCP server and CLI for San Diego MTS transit: GTFS routing, geocoding, and OneBusAway real-time arrivals.",
+  "bin": {
+    "mts-oba-mcp": "bin/mts-oba-mcp.js"
+  },
+  "files": [
+    "bin"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "mcp",
+    "san-diego",
+    "mts",
+    "transit",
+    "gtfs",
+    "onebusaway"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KiMiGuel/SDMTS.git"
+  },
+  "homepage": "https://github.com/KiMiGuel/SDMTS#readme",
+  "author": "KiMiGuel"
+}
