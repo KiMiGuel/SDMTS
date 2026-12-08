@@ -1,6 +1,7 @@
 """Interactive HTML trip maps rendered with folium."""
 from __future__ import annotations
 
+import math
 from datetime import datetime
 from pathlib import Path
 
@@ -20,11 +21,11 @@ def _stop_coord(feed: Feed, stop_id: str) -> tuple[float, float] | None:
     return (row[2], row[3]) if row else None
 
 
-def _trip_stop_ids(feed: Feed, trip_id: str) -> list[str]:
+def _trip_stops(feed: Feed, trip_id: str) -> list[tuple[str, int | None, int | None]]:
     rows = feed.conn.execute(
-        "SELECT stop_id FROM stop_times WHERE trip_id=? ORDER BY seq", (trip_id,)
+        "SELECT stop_id, arr, dep FROM stop_times WHERE trip_id=? ORDER BY seq", (trip_id,)
     )
-    return [r[0] for r in rows]
+    return list(rows)
 
 
 def _default_path() -> Path:
@@ -75,12 +76,13 @@ def render_trip_map(
             ).add_to(m)
             continue
 
-        ids = _trip_stop_ids(feed, leg.trip_id)
+        trip = _trip_stops(feed, leg.trip_id)
+        ids = [r[0] for r in trip]
         if leg.from_stop_id not in ids or leg.to_stop_id not in ids:
             continue
         i, j = ids.index(leg.from_stop_id), ids.index(leg.to_stop_id)
-        segment = ids[i : j + 1] if i <= j else ids[j : i + 1]
-        coords = [c for c in (_stop_coord(feed, sid) for sid in segment) if c]
+        segment = trip[i : j + 1] if i <= j else trip[j : i + 1]
+        coords = [c for c in (_stop_coord(feed, r[0]) for r in segment) if c]
         if len(coords) < 2:
             continue
         points += coords
@@ -90,6 +92,20 @@ def render_trip_map(
             weight=5,
             tooltip=f"Route {leg.route} toward {leg.headsign}",
         ).add_to(m)
+        for sid, arr, dep in segment[1:-1]:
+            pt = _stop_coord(feed, sid)
+            t = arr if arr is not None else dep
+            if not pt or t is None:
+                continue
+            folium.CircleMarker(
+                pt,
+                radius=3,
+                color=RIDE_COLOR,
+                weight=1,
+                fill=True,
+                fill_opacity=0.7,
+                popup=f"{fmt_time(t)} - {feed.stop(sid)[1]}",
+            ).add_to(m)
         folium.CircleMarker(
             coords[0],
             radius=6,
@@ -113,3 +129,119 @@ def render_trip_map(
     path.parent.mkdir(parents=True, exist_ok=True)
     m.save(str(path))
     return path
+
+
+def _leg_points(
+    feed: Feed,
+    leg,
+    origin_pt: tuple[float, float],
+    destination_pt: tuple[float, float],
+) -> list[tuple[float, float]]:
+    """Coordinates along one leg, from the origin/destination or the stop sequence."""
+    if leg.kind == "walk":
+        start = _stop_coord(feed, leg.from_stop_id) if leg.from_stop_id else origin_pt
+        end = _stop_coord(feed, leg.to_stop_id) if leg.to_stop_id else destination_pt
+        return [p for p in (start, end) if p]
+
+    trip = _trip_stops(feed, leg.trip_id)
+    ids = [r[0] for r in trip]
+    if leg.from_stop_id not in ids or leg.to_stop_id not in ids:
+        return []
+    i, j = ids.index(leg.from_stop_id), ids.index(leg.to_stop_id)
+    segment = trip[i : j + 1] if i <= j else trip[j : i + 1]
+    return [p for p in (_stop_coord(feed, r[0]) for r in segment) if p]
+
+
+def _bresenham(a: tuple[int, int], b: tuple[int, int]):
+    (r0, c0), (r1, c1) = a, b
+    dr, dc = abs(r1 - r0), abs(c1 - c0)
+    sr = 1 if r0 < r1 else -1
+    sc = 1 if c0 < c1 else -1
+    err = dr - dc
+    r, c = r0, c0
+    while True:
+        yield r, c
+        if r == r1 and c == c1:
+            return
+        e2 = 2 * err
+        if e2 > -dc:
+            err -= dc
+            r += sr
+        if e2 < dr:
+            err += dr
+            c += sc
+
+
+def render_trip_ascii(
+    feed: Feed,
+    itinerary: Itinerary,
+    origin: tuple[str, float, float],
+    destination: tuple[str, float, float],
+    width: int = 64,
+    height: int = 16,
+) -> str:
+    """Draw the route on a character grid: A=start, B=end, o=stop, *=transit, .=walk."""
+    o_label, o_lat, o_lon = origin
+    d_label, d_lat, d_lon = destination
+    o_pt, d_pt = (o_lat, o_lon), (d_lat, d_lon)
+
+    legs: list[tuple[str, list[tuple[float, float]]]] = []
+    for leg in itinerary.legs:
+        pts = _leg_points(feed, leg, o_pt, d_pt)
+        if pts:
+            legs.append((leg.kind, pts))
+    all_pts = [p for _, pts in legs for p in pts] + [o_pt, d_pt]
+    if len(all_pts) < 2:
+        return ""
+
+    lat_min, lat_max = min(p[0] for p in all_pts), max(p[0] for p in all_pts)
+    lon_min, lon_max = min(p[1] for p in all_pts), max(p[1] for p in all_pts)
+    mid = math.radians((lat_min + lat_max) / 2)
+    span_x = max((lon_max - lon_min) * math.cos(mid), 1e-9)
+    span_y = max(lat_max - lat_min, 1e-9)
+    scale = min((width - 1) / span_x, (height - 1) / span_y)
+    pad_x = (width - span_x * scale) / 2
+    pad_y = (height - span_y * scale) / 2
+
+    def to_cell(lat: float, lon: float) -> tuple[int, int]:
+        col = int(round((lon - lon_min) * math.cos(mid) * scale + pad_x))
+        row = int(round((lat_max - lat) * scale + pad_y))
+        return row, col
+
+    grid = [[" "] * width for _ in range(height)]
+
+    def put(row: int, col: int, ch: str, overwrite: bool = False) -> None:
+        if 0 <= row < height and 0 <= col < width and (overwrite or grid[row][col] == " "):
+            grid[row][col] = ch
+
+    for kind, pts in legs:
+        cells = [to_cell(*p) for p in pts]
+        ch = "." if kind == "walk" else "*"
+        for a, b in zip(cells, cells[1:]):
+            for row, col in _bresenham(a, b):
+                put(row, col, ch)
+
+    for kind, pts in legs:
+        if kind != "ride":
+            continue
+        for p in pts[1:-1]:
+            row, col = to_cell(*p)
+            put(row, col, "o", overwrite=True)
+
+    row, col = to_cell(*o_pt)
+    put(row, col, "A", overwrite=True)
+    row, col = to_cell(*d_pt)
+    put(row, col, "B", overwrite=True)
+
+    lines = ["".join(r).rstrip() for r in grid]
+    while lines and not lines[0]:
+        lines.pop(0)
+    while lines and not lines[-1]:
+        lines.pop()
+    lines += [
+        "",
+        f"A  {o_label}",
+        f"B  {d_label}",
+        "o  MTS stop   *  transit   .  walk",
+    ]
+    return "\n".join(lines)

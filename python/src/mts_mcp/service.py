@@ -9,7 +9,7 @@ from . import oba
 from . import router
 from .fmt import fmt_time, fmt_walk, fmt_itinerary
 from .gtfs import Feed
-from .mapviz import render_trip_map
+from .mapviz import render_trip_ascii, render_trip_map
 from .router import StopIndex, haversine
 from .timeutil import now, parse_when
 
@@ -182,12 +182,21 @@ def plan_trip_text(
     depart_at: str = "now",
     arrive_by: str = "",
     alternatives: int = 3,
+    sketch: bool = False,
 ) -> str:
     feed = _feed()
     try:
         o, dst, itineraries, header = _plan_itineraries(
             feed, origin, destination, depart_at, arrive_by, alternatives
         )
+        sketch_text = ""
+        if sketch and itineraries:
+            sketch_text = render_trip_ascii(
+                feed,
+                itineraries[0],
+                (o.label, o.lat, o.lon),
+                (dst.label, dst.lat, dst.lon),
+            )
     finally:
         feed.close()
 
@@ -195,6 +204,9 @@ def plan_trip_text(
     if not itineraries:
         lines.append("No route found. Try widening the walk radius or another time.")
         return "\n".join(lines)
+    if sketch_text:
+        lines.append(sketch_text)
+        lines.append("")
     for n, it in enumerate(itineraries, 1):
         lines.append(fmt_itinerary(it, n))
         lines.append("")

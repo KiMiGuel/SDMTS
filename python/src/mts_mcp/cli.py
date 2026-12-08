@@ -9,7 +9,9 @@ from . import service
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="mts-mcp", description="San Diego MTS transit tools")
-    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub = ap.add_subparsers(dest="cmd")
+
+    sub.add_parser("menu", help="interactive route planner wizard")
 
     p = sub.add_parser("plan", help="plan a trip between two places")
     p.add_argument("origin")
@@ -18,6 +20,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--time", help="HH:MM (default now)")
     p.add_argument("--arrive-by", default="", help="latest acceptable arrival, e.g. 'tomorrow 17:30'")
     p.add_argument("--alternatives", type=int, default=3)
+    p.add_argument("--sketch", action="store_true", help="draw the route as ASCII art")
 
     g = sub.add_parser("geocode", help="resolve an address or place")
     g.add_argument("query")
@@ -46,17 +49,23 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("status", help="GTFS index and configuration status")
     sub.add_parser("refresh", help="re-download and re-index the GTFS feed")
+    sub.add_parser("mapscii", help="interactive map in the terminal (npx mapscii)")
     sub.add_parser("serve", help="run the MCP server on stdio")
 
     args = ap.parse_args(argv)
 
     try:
+        if args.cmd is None or args.cmd == "menu":
+            from .interactive import run
+
+            return run()
         if args.cmd == "plan":
             depart = "now"
             if args.date or args.time:
                 depart = f"{args.date or 'today'} {args.time or '08:00'}".strip()
             print(service.plan_trip_text(
-                args.origin, args.destination, depart, args.arrive_by, args.alternatives))
+                args.origin, args.destination, depart, args.arrive_by, args.alternatives,
+                args.sketch))
         elif args.cmd == "geocode":
             print(service.geocode_text(args.query))
         elif args.cmd == "map":
@@ -85,6 +94,10 @@ def main(argv: list[str] | None = None) -> int:
             download_feed(force=True)
             path = build_db(force=True)
             print(f"rebuilt {path}")
+        elif args.cmd == "mapscii":
+            from .interactive import open_mapscii
+
+            return open_mapscii()
         elif args.cmd == "serve":
             from .server import main as serve
 

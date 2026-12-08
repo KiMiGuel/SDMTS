@@ -21,7 +21,10 @@ cd python
 uv venv && source .venv/bin/activate
 uv pip install -e . pytest
 mts-mcp plan "Otay Mesa Transit Center" "Iris Avenue Transit Center" --time 08:00
+mts-mcp plan "Otay Mesa Transit Center" "Iris Avenue Transit Center" --time 08:00 --sketch
 mts-mcp map "Otay Mesa Transit Center" "Iris Avenue Transit Center" --time 08:00 --open
+mts-mcp                # interactive wizard: From / To / Arrive by (pedestrian mode)
+mts-mcp mapscii        # pan/zoom map right in the terminal (npx mapscii)
 mts-mcp serve          # run as an MCP server (stdio)
 ```
 
