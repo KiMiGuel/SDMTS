@@ -1,0 +1,7 @@
+# MTS transit MCP - install with: pip install -r requirements.txt
+mcp>=2
+geopy>=2.4
+folium>=0.17
+
+# only needed to run the test suite
+pytest>=8

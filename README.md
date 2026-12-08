@@ -16,10 +16,13 @@ address geocoding, and OneBusAway real-time arrivals.
 
 ## Quickstart (Python)
 
+One package, one launcher: everything runs through `mts-mcp` (or the identical
+`python -m mts_mcp`). The npm package is just a forwarder to it.
+
 ```sh
 cd python
-uv venv && source .venv/bin/activate
-uv pip install -e . pytest
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
 mts-mcp plan "Otay Mesa Transit Center" "Iris Avenue Transit Center" --time 08:00
 mts-mcp plan "Otay Mesa Transit Center" "Iris Avenue Transit Center" --time 08:00 --sketch
 mts-mcp map "Otay Mesa Transit Center" "Iris Avenue Transit Center" --time 08:00 --open
@@ -27,6 +30,8 @@ mts-mcp                # interactive wizard: From / To / Arrive by (pedestrian m
 mts-mcp mapscii        # pan/zoom map right in the terminal (npx mapscii)
 mts-mcp serve          # run as an MCP server (stdio)
 ```
+
+(`uv venv && uv pip install -e .` works too if you prefer uv.)
 
 The first run downloads the MTS GTFS feed (about 15 MB) and indexes it into
 SQLite under `~/.cache/mts-oba-mcp/`. Set `MTS_MCP_DATA` to change that.
