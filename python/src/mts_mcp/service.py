@@ -1,17 +1,30 @@
 """Plain-Python service functions shared by the MCP server and the CLI."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 
 from . import config, oba, router
 from . import geocode as geo
 from .fmt import fmt_itinerary, fmt_time
 from .gtfs import Feed
-from .mapviz import render_trip_ascii, render_trip_map
+from .mapviz import render_trip_ascii, render_trip_map, route_cells
 from .router import StopIndex, haversine
 from .timeutil import now, parse_when
 
 MODE = {0: "Trolley", 1: "Trolley", 2: "Rail", 3: "Bus", 4: "Ferry", 11: "Trolley"}
+
+
+@dataclass
+class TripData:
+    """Structured planner result for the TUI, including optional sketch geometry."""
+
+    origin: geo.Place
+    destination: geo.Place
+    itineraries: list[router.Itinerary]
+    header: str
+    sketch: str
+    cells: list[tuple[int, int]]
 
 
 def _feed() -> Feed:
@@ -194,6 +207,47 @@ def _plan_itineraries(
     return o, dst, itineraries, header
 
 
+def plan_trip_data(
+    origin: str,
+    destination: str,
+    depart_at: str = "now",
+    arrive_by: str = "",
+    alternatives: int = 4,
+    sketch: bool = False,
+) -> TripData:
+    """Plan a trip once and return structured data for the wizard to render."""
+    feed = _feed()
+    try:
+        o, dst, itineraries, header = _plan_itineraries(
+            feed, origin, destination, depart_at, arrive_by, alternatives
+        )
+        sketch_text = ""
+        cells: list[tuple[int, int]] = []
+        if sketch and itineraries:
+            sketch_text = render_trip_ascii(
+                feed,
+                itineraries[0],
+                (o.label, o.lat, o.lon),
+                (dst.label, dst.lat, dst.lon),
+            )
+            cells = route_cells(
+                feed,
+                itineraries[0],
+                (o.label, o.lat, o.lon),
+                (dst.label, dst.lat, dst.lon),
+            )
+    finally:
+        feed.close()
+    return TripData(
+        origin=o,
+        destination=dst,
+        itineraries=itineraries,
+        header=header,
+        sketch=sketch_text,
+        cells=cells,
+    )
+
+
 def plan_trip_text(
     origin: str,
     destination: str,
@@ -202,30 +256,15 @@ def plan_trip_text(
     alternatives: int = 4,
     sketch: bool = False,
 ) -> str:
-    feed = _feed()
-    try:
-        o, dst, itineraries, header = _plan_itineraries(
-            feed, origin, destination, depart_at, arrive_by, alternatives
-        )
-        sketch_text = ""
-        if sketch and itineraries:
-            sketch_text = render_trip_ascii(
-                feed,
-                itineraries[0],
-                (o.label, o.lat, o.lon),
-                (dst.label, dst.lat, dst.lon),
-            )
-    finally:
-        feed.close()
-
-    lines = [f"{o.label} -> {dst.label}", header, ""]
-    if not itineraries:
+    data = plan_trip_data(origin, destination, depart_at, arrive_by, alternatives, sketch)
+    lines = [f"{data.origin.label} -> {data.destination.label}", data.header, ""]
+    if not data.itineraries:
         lines.append("No route found. Try widening the walk radius or another time.")
         return "\n".join(lines)
-    if sketch_text:
-        lines.append(sketch_text)
+    if data.sketch:
+        lines.append(data.sketch)
         lines.append("")
-    for n, it in enumerate(itineraries, 1):
+    for n, it in enumerate(data.itineraries, 1):
         lines.append(fmt_itinerary(it, n))
         lines.append("")
     return "\n".join(lines).rstrip()

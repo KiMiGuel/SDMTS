@@ -217,3 +217,17 @@ def test_plan_arrive_by_latest_feasible():
         feed.close()
     assert header.startswith("Arrive by 8:00 AM")
     assert its and its[0].arrive + config.ARRIVAL_BUFFER_S <= 8 * 3600
+
+
+def test_plan_trip_data_returns_structured_result():
+    from mts_mcp import service
+
+    data = service.plan_trip_data(
+        "Otay Mesa Transit Center", "Iris Avenue Transit Center",
+        "2026-12-08 08:00", alternatives=1, sketch=True,
+    )
+    assert data.origin.label and data.destination.label
+    assert data.itineraries
+    assert data.header.startswith("Departing")
+    assert "A" in data.sketch and "B" in data.sketch
+    assert len(data.cells) >= 2
