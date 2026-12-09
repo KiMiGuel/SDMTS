@@ -82,6 +82,26 @@ def test_route_cells_matches_the_sketch():
     assert "o  MTS stop   *  transit   .  walk" in text
 
 
+def test_route_cells_stay_inside_degenerate_grid():
+    feed, o, d, itineraries = _plan()
+    origin = ("Otay Mesa Transit Center", o[2], o[3])
+    dest = ("Iris Avenue Transit Center", d[2], d[3])
+    try:
+        cells = route_cells(feed, itineraries[0], origin, dest, width=8, height=2)
+        grid, _ = _sketch_grid(feed, itineraries[0], origin, dest, width=8, height=2)
+        text = render_trip_ascii(feed, itineraries[0], origin, dest, width=8, height=2)
+    finally:
+        feed.close()
+
+    assert cells
+    for r, c in cells:
+        assert 0 <= r < len(grid), (r, c)
+        assert 0 <= c < len(grid[0]), (r, c)
+        assert grid[r][c] in "Ao*.B"
+    assert "A" in text and "B" in text
+    assert "o  MTS stop   *  transit   .  walk" in text
+
+
 def test_render_trip_map_shows_intermediate_arrivals(tmp_path: Path):
     feed, o, d, itineraries = _plan()
     try:

@@ -212,15 +212,19 @@ def _sketch_grid(
 
     grid = [[" "] * width for _ in range(height)]
 
+    def in_grid(cell: tuple[int, int]) -> bool:
+        row, col = cell
+        return 0 <= row < height and 0 <= col < width
+
     def put(row: int, col: int, ch: str, overwrite: bool = False) -> bool:
-        if 0 <= row < height and 0 <= col < width and (overwrite or grid[row][col] == " "):
+        if in_grid((row, col)) and (overwrite or grid[row][col] == " "):
             grid[row][col] = ch
             return True
         return False
 
     o_cell = to_cell(*o_pt)
     d_cell = to_cell(*d_pt)
-    cells: list[tuple[int, int]] = [o_cell]
+    cells: list[tuple[int, int]] = [o_cell] if in_grid(o_cell) else []
 
     for kind, pts in legs:
         leg_cells = [to_cell(*p) for p in pts]
@@ -237,7 +241,8 @@ def _sketch_grid(
             row, col = to_cell(*p)
             put(row, col, "o", overwrite=True)
 
-    cells.append(d_cell)
+    if in_grid(d_cell):
+        cells.append(d_cell)
     put(*o_cell, "A", overwrite=True)
     put(*d_cell, "B", overwrite=True)
     return grid, cells
@@ -254,8 +259,8 @@ def render_trip_ascii(
     """Draw the route on a character grid: A=start, B=end, o=stop, *=transit, .=walk."""
     o_label, _, _ = origin
     d_label, _, _ = destination
-    grid, cells = _sketch_grid(feed, itinerary, origin, destination, width, height)
-    if not cells:
+    grid, _ = _sketch_grid(feed, itinerary, origin, destination, width, height)
+    if not grid:
         return ""
 
     lines = ["".join(r).rstrip() for r in grid]
