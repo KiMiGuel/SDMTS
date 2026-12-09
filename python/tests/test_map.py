@@ -82,6 +82,27 @@ def test_route_cells_matches_the_sketch():
     assert "o  MTS stop   *  transit   .  walk" in text
 
 
+def test_route_cells_cover_every_painted_cell_in_path_order():
+    feed, o, d, itineraries = _plan()
+    origin = ("Otay Mesa Transit Center", o[2], o[3])
+    dest = ("Iris Avenue Transit Center", d[2], d[3])
+    try:
+        grid, cells = _sketch_grid(feed, itineraries[0], origin, dest)
+    finally:
+        feed.close()
+
+    painted = {
+        (r, c) for r, row in enumerate(grid) for c, ch in enumerate(row) if ch != " "
+    }
+    # Overlapping stops/backtracking segments are not dropped.
+    assert set(cells) == painted
+    # No cell is repeated back-to-back.
+    assert all(a != b for a, b in zip(cells, cells[1:]))
+    # _display_cells infers the trimmed-row offset from the topmost cell, so it
+    # must be the topmost painted row.
+    assert min(r for r, _ in cells) == min(r for r, _ in painted)
+
+
 def test_route_cells_stay_inside_degenerate_grid():
     feed, o, d, itineraries = _plan()
     origin = ("Otay Mesa Transit Center", o[2], o[3])
@@ -93,12 +114,18 @@ def test_route_cells_stay_inside_degenerate_grid():
     finally:
         feed.close()
 
+    # height=2 rounds the bottom-most point onto row 2, which is off-grid: the
+    # origin endpoint must be omitted instead of clamped into the grid.
+    flat = "".join("".join(row) for row in grid)
+    assert "A" not in flat
+    assert "B" in flat
+
     assert cells
     for r, c in cells:
         assert 0 <= r < len(grid), (r, c)
         assert 0 <= c < len(grid[0]), (r, c)
         assert grid[r][c] in "Ao*.B"
-    assert "A" in text and "B" in text
+    assert "B" in text
     assert "o  MTS stop   *  transit   .  walk" in text
 
 

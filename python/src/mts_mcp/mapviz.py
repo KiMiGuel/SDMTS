@@ -224,16 +224,26 @@ def _sketch_grid(
 
     o_cell = to_cell(*o_pt)
     d_cell = to_cell(*d_pt)
-    cells: list[tuple[int, int]] = [o_cell] if in_grid(o_cell) else []
+    cells: list[tuple[int, int]] = []
 
+    def record(row: int, col: int) -> None:
+        """Append a marker cell in path order: in-grid and not a repeat."""
+        if in_grid((row, col)) and (not cells or cells[-1] != (row, col)):
+            cells.append((row, col))
+
+    # The origin opens the path; the first Bresenham step repeats it and is
+    # deduplicated by `record`.
+    record(*o_cell)
     for kind, pts in legs:
         leg_cells = [to_cell(*p) for p in pts]
         ch = "." if kind == "walk" else "*"
         for a, b in itertools.pairwise(leg_cells):
             for row, col in _bresenham(a, b):
-                if put(row, col, ch):
-                    cells.append((row, col))
+                put(row, col, ch)
+                record(row, col)
 
+    # Intermediate stops are segment endpoints, so they are already recorded in
+    # path order above; this pass only paints the `o` glyph over the route.
     for kind, pts in legs:
         if kind != "ride":
             continue
@@ -241,8 +251,9 @@ def _sketch_grid(
             row, col = to_cell(*p)
             put(row, col, "o", overwrite=True)
 
-    if in_grid(d_cell):
-        cells.append(d_cell)
+    # The destination closes the path; it is deduplicated when the last leg
+    # already ended there.
+    record(*d_cell)
     put(*o_cell, "A", overwrite=True)
     put(*d_cell, "B", overwrite=True)
     return grid, cells

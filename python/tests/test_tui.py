@@ -108,7 +108,8 @@ def test_animate_route_places_marker_and_redraws():
     assert "A....@" in out          # final frame: marker on the destination cell
     assert "B  To B" in out         # legend survives the destination overwrite
     assert sleeps and all(s == 0.12 for s in sleeps)
-    assert out.count("\033[") == len(sleeps) - 1  # one cursor-up per redraw
+    assert len(sleeps) == len(cells) - 1  # never sleep after the final frame
+    assert out.count("\033[") == len(sleeps)  # one cursor-up per redraw
 
 
 def test_animate_route_skips_escape_codes_when_disabled():
@@ -145,7 +146,8 @@ def test_animate_route_caps_frames_for_long_paths():
     out = stream.getvalue()
     assert 2 <= len(sleeps) <= 80   # ~10s cap at 0.12s per frame
     assert all(s == 0.12 for s in sleeps)
-    assert f"marker {len(sleeps)}/{len(sleeps)}" in out
+    frames = len(sleeps) + 1  # the final frame is not followed by a sleep
+    assert f"marker {frames}/{frames}" in out
     assert "." * 19 + "@" in out   # sampled path ends on the last cell
 
 

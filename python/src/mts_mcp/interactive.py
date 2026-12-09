@@ -96,6 +96,7 @@ def _animation_enabled() -> bool:
         sys.stdout.isatty()
         and _utf8_stdout()
         and os.environ.get("TERM") != "dumb"
+        and not os.environ.get("NO_COLOR")
         and not os.environ.get("NO_ANIMATION")
     )
 
@@ -218,10 +219,10 @@ def run() -> int:
             width = _panel_width()
             border_color = RED if _color_enabled() else ""
             ascii_only = not _utf8_stdout()
-            for result_panel in tui.trip_panels(
+            panels = tui.trip_panels(
                 data, width, border_color=border_color, ascii_only=ascii_only
-            ):
-                print(result_panel)
+            )
+            print(panels[0])
             if data.sketch:
                 tui.animate_route(
                     data.sketch,
@@ -231,7 +232,9 @@ def run() -> int:
                     border_color=border_color,
                     ascii_only=ascii_only,
                 )
-            print(_c("Enter: plan   k: API key   m: map   q: quit", DIM))
+            for result_panel in panels[1:]:
+                print(result_panel)
+            print(_c("q: quit at From   y: open map   Enter: plan another", DIM))
         print()
         if _ask("Open the map in your terminal? [y/N] ").lower() in ("y", "yes"):
             open_mapscii()

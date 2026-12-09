@@ -233,5 +233,5 @@ def animate_route(
             out.write(f"\033[{row_count}A")
         out.write(text + "\n")
         out.flush()
-        if animate:
+        if animate and number < start + len(stops) - 1:
             nap(_FRAME_DELAY)

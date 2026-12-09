@@ -149,10 +149,15 @@ def test_trip_panels_empty_itineraries_show_message():
 
 
 def test_wizard_animation_requires_tty_utf8_and_no_animation(monkeypatch):
+    monkeypatch.setenv("TERM", "xterm-256color")
+    monkeypatch.delenv("NO_COLOR", raising=False)
     monkeypatch.delenv("NO_ANIMATION", raising=False)
     monkeypatch.setattr(interactive, "_utf8_stdout", lambda: True)
     monkeypatch.setattr(interactive.sys.stdout, "isatty", lambda: True)
     assert interactive._animation_enabled()
+    monkeypatch.setenv("NO_COLOR", "1")
+    assert not interactive._animation_enabled()
+    monkeypatch.delenv("NO_COLOR")
     monkeypatch.setenv("NO_ANIMATION", "1")
     assert not interactive._animation_enabled()
 
@@ -179,6 +184,7 @@ def test_run_uses_structured_planner_and_views(monkeypatch, capsys):
 
     def fake_animate(sketch, cells, **kwargs):
         seen["animate"] = (sketch, cells, kwargs)
+        print("ANIMATED")
 
     monkeypatch.setattr(oba, "configured", lambda: True)
     monkeypatch.setattr(interactive, "_ask", lambda _p: next(answers))
@@ -200,6 +206,6 @@ def test_run_uses_structured_planner_and_views(monkeypatch, capsys):
     assert seen["animate"][1] is data.cells
     assert seen["animate"][2]["enabled"] is True
     assert seen["animate"][2]["ascii_only"] is False
-    assert "panel-1" in out
-    assert "panel-2" in out
-    assert "Enter: plan" in out
+    # Header panel, then the route animation, then the option panels.
+    assert out.index("panel-1") < out.index("ANIMATED") < out.index("panel-2")
+    assert "q: quit at From" in out and "Enter: plan another" in out
