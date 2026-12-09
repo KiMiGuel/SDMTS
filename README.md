@@ -67,16 +67,23 @@ Environment variables take precedence over the saved file:
 
 ### OpenCode
 
-OpenCode's `protocol: auto` probe can race this server's MCP SDK v2
-handshake and fail with `-32022`. Pin the protocol in your `opencode.json`:
+OpenCode's MCP client speaks the classic `initialize` handshake (protocol
+revision up to `2025-11-25`). The MCP SDK v2 server behind this project refuses
+that handshake once it serves the `2026-07-28` revision (`-32022`: "connection
+is serving the 2026-07-28 protocol; the initialize handshake is not accepted").
+
+Set the server protocol to `legacy` in your `opencode.json`:
 
 ```json
 "mts-transit": {
   "type": "local",
-  "protocol": "2026-07-28",
+  "protocol": "legacy",
   "command": ["mts-mcp", "serve"]
 }
 ```
+
+With `"protocol": "legacy"` the connection completes the classic handshake and
+tools come up clean (verified end-to-end through OpenCode on 2026-12-09).
 
 ## Data attribution
 

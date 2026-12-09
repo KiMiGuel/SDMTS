@@ -5,7 +5,7 @@ Version: 1.1.0
 
 ## Current state
 - Python MCP server + CLI in `python/` (MCP SDK v2, `mcp>=2`), npm thin launcher in `bin/`.
-- Test suite: 36 passing (`python/.venv/bin/pytest -q`), ruff clean.
+- Test suite: 45 passing (`python/.venv/bin/pytest -q`), ruff clean.
 - GTFS index cache: `~/.cache/mts-oba-mcp/gtfs.sqlite`.
 - Trip planner returns up to 4 alternatives by default, with a 2 min transfer
   buffer and a 5 min arrival buffer shown on each itinerary.
@@ -16,9 +16,15 @@ Version: 1.1.0
   file 0600); `OBA_API_KEY` / `OBA_BASE_URL` env vars override the file.
 - OneBusAway real-time: personal MTS key saved and accepted by the live
   server. Endpoint: `https://realtime.sdmts.com/api`.
+- Menu logo rebuilt from `INDP_LOGO_CLEAN.png` at the previous 27x11 size:
+  green `#1DDC72` rounded border + dot, white `#FEFEFE` glyph, `#030B13`
+  background (truecolor / 256 / 16-color tiers, half-block rendering);
+  plain-text fallback for `NO_COLOR`, non-TTY, or `TERM=dumb`.
 
 ## Known issues
-- OpenCode `mts-transit` MCP: `protocol: auto` can race the MCP SDK v2
-  handshake and fail with `-32022`. Pin `"protocol": "2026-07-28"` in
-  `~/.config/opencode/opencode.json` (applied locally; documented in the
-  README for other OpenCode users).
+- OpenCode `mts-transit` MCP: resolved. The MCP SDK v2 server refuses the
+  classic `initialize` handshake once it serves the `2026-07-28` revision
+  (`-32022`). OpenCode now runs it with `"protocol": "legacy"`
+  (`~/.config/opencode/opencode.json`); the README documents the same for
+  other OpenCode users. Verified: `mts-transit` connected and the
+  `feed_status` tool call succeeded through OpenCode.
