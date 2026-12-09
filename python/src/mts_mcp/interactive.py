@@ -3,27 +3,32 @@ from __future__ import annotations
 
 import getpass
 import os
+import re
 import shutil
 import subprocess
 import sys
+import time
 
 from . import config, oba, service, tui
+
+_ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+_BANNER_STEP = 0.04  # seconds per revealed logo line (11 lines -> 0.44s)
 
 # Plain-text fallback (NO_COLOR / non-TTY / TERM=dumb): same 27x11 footprint
 # as the previous logo. The colored rendering samples INDP_LOGO_CLEAN.png
 # (green #1DDC72 border and dot, white #FEFEFE glyph, background #030B13)
 # onto a 27x22 pixel grid, drawn as half-block rows.
-LOGO = r"""  .---------------------.
- /                   **  \
-|                    **   |
-|      #########          |
-|        ### ########     |
-|        ###   ######     |
-|      ##########         |
-|      #######            |
-|                         |
- \                       /
-  .---------------------."""
+LOGO = r"""  .---------------------.  
+ /                   **  \ 
+|        ###              |
+|        ###  ##          |
+|        ###   ##         |
+|        ###     ##       |
+|        ###   ##         |
+|        ###  ##          |
+|        ###              |
+ \                       / 
+  .---------------------.  """
 
 _LOGO_PIXELS = (
     "...GGGGGGGGGGGGGGGGGGGGG...",
@@ -31,19 +36,19 @@ _LOGO_PIXELS = (
     ".G.......................G.",
     "G....................GG...G",
     "G....................GG...G",
-    "G.........................G",
-    "G......WWWWWWW............G",
-    "G......WWWWWWWW...........G",
-    "G........WWW.WWWWWW.......G",
-    "G........WWW....WWWWW.....G",
-    "G........WWW......WWW.....G",
-    "G........WWW...WWWWW......G",
-    "G........WWW.WWWW.........G",
-    "G......WWWWWWW............G",
-    "G......WWWWWWW............G",
-    "G.........................G",
-    "G.........................G",
-    "G.........................G",
+    "G........WWW..............G",
+    "G........WWW..............G",
+    "G........WWW.WW...........G",
+    "G........WWW..WW..........G",
+    "G........WWW...WW.........G",
+    "G........WWW....WW........G",
+    "G........WWW.....WW.......G",
+    "G........WWW....WW........G",
+    "G........WWW...WW.........G",
+    "G........WWW..WW..........G",
+    "G........WWW.WW...........G",
+    "G........WWW..............G",
+    "G........WWW..............G",
     "GG........................G",
     ".G.......................G.",
     "..GG...................GG..",
@@ -93,10 +98,8 @@ def _panel_width() -> int:
 def _animation_enabled() -> bool:
     """Animate only on an interactive UTF-8 terminal without an explicit veto."""
     return (
-        sys.stdout.isatty()
+        _color_enabled()
         and _utf8_stdout()
-        and os.environ.get("TERM") != "dumb"
-        and not os.environ.get("NO_COLOR")
         and not os.environ.get("NO_ANIMATION")
     )
 
@@ -130,16 +133,52 @@ def _logo_colored() -> str:
     return "\n".join(lines)
 
 
+def _display_width(text: str) -> int:
+    return len(_ANSI.sub("", text))
+
+
+def _center(line: str, width: int) -> str:
+    """Center one display line, never padding left when the line is too wide."""
+    pad = (width - _display_width(line)) // 2
+    return " " * pad + line if pad > 0 and line else line
+
+
 def banner() -> str:
+    # Indexing works for both os.terminal_size and a plain (columns, rows) tuple.
+    width = shutil.get_terminal_size((80, 24))[0]
     logo = _logo_colored() if _color_enabled() and _utf8_stdout() else LOGO
-    return "\n".join(
-        [
-            logo,
-            "",
-            _c(TITLE, BOLD),
-            _c(f"{COMPANY}  {WEBSITE}", DIM),
-        ]
-    )
+    lines = [
+        *logo.splitlines(),
+        "",
+        _c(TITLE, BOLD),
+        _c(f"{COMPANY}  {WEBSITE}", DIM),
+    ]
+    return "\n".join(_center(line, width) for line in lines)
+
+
+def animate_banner(stream=None, sleep=None, enabled: bool = True) -> None:
+    """Reveal the logo line by line, or print the whole banner in one shot.
+
+    ``enabled`` is decided by the caller (:func:`_animation_enabled`); when it is
+    false the banner is written once with no escape sequences and no sleeps.
+    """
+    out = sys.stdout if stream is None else stream
+    nap = time.sleep if sleep is None else sleep
+    lines = banner().splitlines()
+    logo_lines = len(LOGO.splitlines())
+    if not enabled:
+        out.write("\n".join(lines) + "\n")
+        out.flush()
+        return
+    for count in range(1, logo_lines + 1):
+        if count > 1:
+            out.write(f"\033[{count - 1}A\033[J")
+        out.write("\n".join(lines[:count]) + "\n")
+        out.flush()
+        nap(_BANNER_STEP)
+    out.write(f"\033[{logo_lines}A\033[J")
+    out.write("\n".join(lines) + "\n")
+    out.flush()
 
 
 def _ask(prompt: str) -> str:
@@ -184,7 +223,7 @@ def open_mapscii() -> int:
 
 
 def run() -> int:
-    print(banner())
+    animate_banner(enabled=_animation_enabled())
     print()
     if oba.configured():
         print(f"San Diego MTS, walking directions, {_c('real-time arrivals on', GREEN)}.")
@@ -196,8 +235,9 @@ def run() -> int:
     ).lower() in ("", "y", "yes"):
         setup_oba_key()
         print()
+    print(_c("q: quit | Ctrl+C: exit", DIM))
     while True:
-        origin = _ask("From (or q to quit): ")
+        origin = _ask("From: ")
         if not origin or origin.lower() in ("q", "quit", "exit"):
             return 0
         destination = _ask("To: ")
@@ -217,10 +257,10 @@ def run() -> int:
             print(_c(f"error: {exc}", RED))
         else:
             width = _panel_width()
-            border_color = RED if _color_enabled() else ""
+            color = _color_enabled()
             ascii_only = not _utf8_stdout()
             panels = tui.trip_panels(
-                data, width, border_color=border_color, ascii_only=ascii_only
+                data, width, ascii_only=ascii_only, color=color
             )
             print(panels[0])
             if data.sketch:
@@ -229,7 +269,7 @@ def run() -> int:
                     data.cells,
                     width=width,
                     enabled=_animation_enabled(),
-                    border_color=border_color,
+                    border_color=tui.accent("route") if color else "",
                     ascii_only=ascii_only,
                 )
             for result_panel in panels[1:]:

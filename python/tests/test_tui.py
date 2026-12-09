@@ -33,10 +33,45 @@ def _stub_data(itineraries) -> SimpleNamespace:
 def test_panel_utf8_and_ascii_fallback():
     utf8 = tui.panel("ROUTE", ["A . . B"], 24)
     ascii_ = tui.panel("ROUTE", ["A . . B"], 24, ascii_only=True)
-    assert utf8.splitlines()[0] == "┌" + "─" * 22 + "┐"
+    assert utf8.splitlines()[0] == "╭" + "─" * 22 + "╮"
+    assert utf8.splitlines()[-1] == "╰" + "─" * 22 + "╯"
     assert ascii_.splitlines()[0] == "+" + "-" * 22 + "+"
+    assert ascii_.splitlines()[-1] == "+" + "-" * 22 + "+"
     assert all(len(line) == 24 for line in utf8.splitlines())
     assert "A . . B" in utf8
+
+
+def test_panel_title_is_uppercase_and_bold_only_with_color():
+    plain = tui.panel("route", ["x"], 20)
+    colored = tui.panel("route", ["x"], 20, border_color="32")
+    assert "ROUTE" in plain and "route" not in plain
+    assert "\033[" not in plain
+    assert "\033[1mROUTE" in colored
+
+
+def test_accent_tiers_truecolor_256_and_16(monkeypatch):
+    monkeypatch.setenv("COLORTERM", "truecolor")
+    monkeypatch.setenv("TERM", "xterm-256color")
+    assert tui.accent("header") == "38;2;29;220;114"
+    assert tui.accent("route") == "38;2;0;229;255"
+    assert tui.accent("option") == "38;2;198;208;224"
+    monkeypatch.delenv("COLORTERM")
+    assert tui.accent("header") == "38;5;42"
+    assert tui.accent("route") == "38;5;51"
+    monkeypatch.setenv("TERM", "xterm")
+    assert tui.accent("header") == "92"
+    assert tui.accent("route") == "96"
+    assert tui.accent("option") == "97"
+
+
+def test_trip_panels_color_roles_header_green_options_neutral(monkeypatch):
+    monkeypatch.setenv("COLORTERM", "truecolor")
+    panels = tui.trip_panels(_stub_data([_stub_itinerary()]), 60, color=True)
+    assert panels[0].splitlines()[0].startswith("\033[38;2;29;220;114m")
+    assert panels[1].splitlines()[0].startswith("\033[38;2;198;208;224m")
+    # No color requested: no escape sequences anywhere.
+    plain = "\n".join(tui.trip_panels(_stub_data([_stub_itinerary()]), 60))
+    assert "\033[" not in plain
 
 
 def test_panel_truncates_long_line_to_width():
@@ -72,7 +107,7 @@ def test_panel_default_width_is_72():
 
 def test_trip_panels_align_time_and_route_columns():
     out = "\n".join(tui.trip_panels(_stub_data([_stub_itinerary()]), 60))
-    assert "From A" in out and "To B" in out
+    assert "FROM A -> TO B" in out
     assert "Route 905" in out
     assert re.search(r"\d{1,2}:\d{2} (?:AM|PM) {2,}Route 905", out), out
     assert all(len(line) == 60 for line in out.splitlines())
@@ -87,7 +122,7 @@ def test_trip_panels_no_itineraries_shows_single_header_panel():
     panels = tui.trip_panels(_stub_data([]), 60)
     assert len(panels) == 1
     assert "No route found" in panels[0]
-    assert "From A" in panels[0] and "To B" in panels[0]
+    assert "FROM A -> TO B" in panels[0]
 
 
 def test_animate_route_places_marker_and_redraws():

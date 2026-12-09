@@ -6,6 +6,7 @@ code is supplied and ASCII mode is off.
 """
 from __future__ import annotations
 
+import os
 import re
 import sys
 import time
@@ -18,6 +19,23 @@ _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 _NO_ROUTE = "No route found. Try widening the walk radius or another time."
 _FRAME_DELAY = 0.12
 _MAX_FRAMES = 80  # ~10s at 0.12s per frame
+
+# Bright accents as (truecolor rgb, 256-color index, 16-color code).
+_ACCENTS = {
+    "header": ((29, 220, 114), 42, "92"),   # #1DDC72 green family
+    "route": ((0, 229, 255), 51, "96"),     # bright cyan
+    "option": ((198, 208, 224), 252, "97"), # brighter neutral
+}
+
+
+def accent(role: str = "option") -> str:
+    """Foreground code for `role`, tiered truecolor -> 256 -> 16 like the logo."""
+    rgb, c256, c16 = _ACCENTS.get(role, _ACCENTS["option"])
+    if os.environ.get("COLORTERM") in ("truecolor", "24bit"):
+        return "38;2;{};{};{}".format(*rgb)
+    if "256color" in os.environ.get("TERM", ""):
+        return f"38;5;{c256}"
+    return c16
 
 
 def _truncate(line: str, width: int, ellipsis: str) -> str:
@@ -54,13 +72,16 @@ def panel(
         horizontal = "-"
         divider = "+" + horizontal * inner + "+"
     else:
-        top_left, top_right, bottom_left, bottom_right, side = "┌", "┐", "└", "┘", "│"
+        top_left, top_right, bottom_left, bottom_right, side = "╭", "╮", "╰", "╯", "│"
         horizontal = "─"
         divider = "├" + horizontal * inner + "┤"
 
+    title_text = _truncate(title.upper(), text_width, ellipsis).ljust(text_width)
+    if border_color and not ascii_only:
+        title_text = f"\033[1m{title_text}\033[0m"
     rows = [
         top_left + horizontal * inner + top_right,
-        side + " " + _truncate(title, text_width, ellipsis).ljust(text_width) + " " + side,
+        side + " " + title_text + " " + side,
         divider,
     ]
     for line in lines:
@@ -99,8 +120,15 @@ def trip_panels(
     *,
     border_color: str = "",
     ascii_only: bool = False,
+    color: bool = False,
 ) -> list[str]:
-    """Return the From/To header panel followed by one panel per option."""
+    """Return the From/To header panel followed by one panel per option.
+
+    With ``color`` the header uses the green accent and options the neutral
+    accent; an explicit ``border_color`` still overrides both.
+    """
+    header_color = border_color or (accent("header") if color else "")
+    option_color = border_color or (accent("option") if color else "")
     header_lines = [data.header]
     if not data.itineraries:
         header_lines.append(_NO_ROUTE)
@@ -109,7 +137,7 @@ def trip_panels(
             f"{data.origin.label} -> {data.destination.label}",
             header_lines,
             width,
-            border_color=border_color,
+            border_color=header_color,
             ascii_only=ascii_only,
         )
     ]
@@ -119,7 +147,7 @@ def trip_panels(
                 f"Option {number}",
                 _option_lines(it),
                 width,
-                border_color=border_color,
+                border_color=option_color,
                 ascii_only=ascii_only,
             )
         )
