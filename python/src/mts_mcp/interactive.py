@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import sys
 
-from . import config, oba, service
+from . import config, oba, service, tui
 
 # Plain-text fallback (NO_COLOR / non-TTY / TERM=dumb): same 27x11 footprint
 # as the previous logo. The colored rendering samples INDP_LOGO_CLEAN.png
@@ -81,6 +81,23 @@ def _c(text: str, code: str) -> str:
 
 def _utf8_stdout() -> bool:
     return (getattr(sys.stdout, "encoding", "") or "").upper().startswith("UTF")
+
+
+def _panel_width() -> int:
+    """Cap panels at 72 columns and leave a two-column terminal margin."""
+    # Indexing works for both os.terminal_size and a plain (columns, rows) tuple.
+    columns = shutil.get_terminal_size((80, 24))[0]
+    return max(48, min(72, columns - 2))
+
+
+def _animation_enabled() -> bool:
+    """Animate only on an interactive UTF-8 terminal without an explicit veto."""
+    return (
+        sys.stdout.isatty()
+        and _utf8_stdout()
+        and os.environ.get("TERM") != "dumb"
+        and not os.environ.get("NO_ANIMATION")
+    )
 
 
 def _logo_codes() -> dict[str, tuple[str, str]]:
@@ -192,9 +209,29 @@ def run() -> int:
             arrive_by = _ask("Arrive by (blank = depart now): ")
         print()
         try:
-            print(service.plan_trip_text(origin, destination, leave_at or "now", arrive_by, sketch=True))
+            data = service.plan_trip_data(
+                origin, destination, leave_at or "now", arrive_by, sketch=True
+            )
         except ValueError as exc:
             print(_c(f"error: {exc}", RED))
+        else:
+            width = _panel_width()
+            border_color = RED if _color_enabled() else ""
+            ascii_only = not _utf8_stdout()
+            for result_panel in tui.trip_panels(
+                data, width, border_color=border_color, ascii_only=ascii_only
+            ):
+                print(result_panel)
+            if data.sketch:
+                tui.animate_route(
+                    data.sketch,
+                    data.cells,
+                    width=width,
+                    enabled=_animation_enabled(),
+                    border_color=border_color,
+                    ascii_only=ascii_only,
+                )
+            print(_c("Enter: plan   k: API key   m: map   q: quit", DIM))
         print()
         if _ask("Open the map in your terminal? [y/N] ").lower() in ("y", "yes"):
             open_mapscii()

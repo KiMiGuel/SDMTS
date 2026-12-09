@@ -1,4 +1,6 @@
-from mts_mcp import config, interactive, oba
+from types import SimpleNamespace
+
+from mts_mcp import config, interactive, oba, service, tui
 
 
 def test_color_rules(monkeypatch):
@@ -125,3 +127,79 @@ def test_setup_oba_key_declined_saves_nothing(tmp_path, monkeypatch):
 
     assert not ok
     assert not p.exists()
+
+
+def test_wizard_width_cap_and_animation_gate(monkeypatch):
+    monkeypatch.setattr(interactive.shutil, "get_terminal_size",
+                        lambda fallback: (140, 40))
+    assert interactive._panel_width() == 72
+    monkeypatch.setattr(interactive.shutil, "get_terminal_size",
+                        lambda fallback: (50, 24))
+    assert interactive._panel_width() <= 48
+
+
+def test_trip_panels_empty_itineraries_show_message():
+    data = SimpleNamespace(
+        origin=SimpleNamespace(label="From A"),
+        destination=SimpleNamespace(label="To B"),
+        header="Departing 8:00 AM", itineraries=[],
+    )
+    assert len(tui.trip_panels(data, 60)) == 1
+    assert "No route found" in tui.trip_panels(data, 60)[0]
+
+
+def test_wizard_animation_requires_tty_utf8_and_no_animation(monkeypatch):
+    monkeypatch.delenv("NO_ANIMATION", raising=False)
+    monkeypatch.setattr(interactive, "_utf8_stdout", lambda: True)
+    monkeypatch.setattr(interactive.sys.stdout, "isatty", lambda: True)
+    assert interactive._animation_enabled()
+    monkeypatch.setenv("NO_ANIMATION", "1")
+    assert not interactive._animation_enabled()
+
+
+def test_run_uses_structured_planner_and_views(monkeypatch, capsys):
+    data = SimpleNamespace(
+        origin=SimpleNamespace(label="From A"),
+        destination=SimpleNamespace(label="To B"),
+        header="Departing 8:00 AM",
+        itineraries=[object()],
+        sketch="A....B",
+        cells=[(0, 0), (0, 5)],
+    )
+    answers = iter(["From A", "To B", "08:00", "n", "n"])
+    seen = {}
+
+    def fake_data(*args, **kwargs):
+        seen["plan"] = (args, kwargs)
+        return data
+
+    def fake_panels(result, width, *, border_color="", ascii_only=False):
+        seen["panels"] = (result, width, border_color, ascii_only)
+        return ["panel-1", "panel-2"]
+
+    def fake_animate(sketch, cells, **kwargs):
+        seen["animate"] = (sketch, cells, kwargs)
+
+    monkeypatch.setattr(oba, "configured", lambda: True)
+    monkeypatch.setattr(interactive, "_ask", lambda _p: next(answers))
+    monkeypatch.setattr(interactive.shutil, "get_terminal_size",
+                        lambda fallback: (80, 24))
+    monkeypatch.setattr(interactive, "_color_enabled", lambda stream=None: False)
+    monkeypatch.setattr(interactive, "_utf8_stdout", lambda: True)
+    monkeypatch.setattr(interactive, "_animation_enabled", lambda: True)
+    monkeypatch.setattr(service, "plan_trip_data", fake_data)
+    monkeypatch.setattr(tui, "trip_panels", fake_panels)
+    monkeypatch.setattr(tui, "animate_route", fake_animate)
+
+    assert interactive.run() == 0
+    out = capsys.readouterr().out
+    assert seen["plan"] == (("From A", "To B", "08:00", ""), {"sketch": True})
+    assert seen["panels"][0] is data
+    assert seen["panels"][1:] == (72, "", False)
+    assert seen["animate"][0] is data.sketch
+    assert seen["animate"][1] is data.cells
+    assert seen["animate"][2]["enabled"] is True
+    assert seen["animate"][2]["ascii_only"] is False
+    assert "panel-1" in out
+    assert "panel-2" in out
+    assert "Enter: plan" in out
