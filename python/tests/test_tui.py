@@ -47,6 +47,12 @@ def test_panel_title_is_uppercase_and_bold_only_with_color():
     assert "ROUTE" in plain and "route" not in plain
     assert "\033[" not in plain
     assert "\033[1mROUTE" in colored
+    # The bold must not reset inside the row: the trailing border glyph stays
+    # inside the border color span.
+    title_row = colored.splitlines()[1]
+    assert title_row.startswith("\033[32m│")
+    assert title_row.endswith("│\033[0m")
+    assert title_row.count("\033[0m") == 1
 
 
 def test_accent_tiers_truecolor_256_and_16(monkeypatch):

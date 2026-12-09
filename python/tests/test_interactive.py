@@ -105,9 +105,10 @@ def test_logo_ascii_glyph_matches_pixel_shapes():
     assert max(len(line) for line in lines) <= 27
     # straight 3-wide I stem on every inner row
     assert all(line[9:12] == "###" for line in lines[2:9])
-    # symmetric chevron with the tip on the middle row
+    # symmetric chevron with the tip on the middle row and a uniform diagonal
     assert lines[3] == lines[7] and lines[4] == lines[6]
     assert lines[5][17:19] == "##"
+    assert [line.index("##", 13) for line in lines[3:8]] == [15, 16, 17, 16, 15]
 
 
 def test_logo_colored_truecolor(monkeypatch):
@@ -232,6 +233,19 @@ def test_animate_banner_reveals_logo_in_quick_frames(monkeypatch):
     assert "\033[1A" in out and "\033[2A" in out and "\033[3A" in out
     assert out.endswith("L1\nL2\nL3\nT\nC\n")
     assert out.count("L1") == 4  # 3 partial frames + final full banner
+
+
+def test_animate_banner_falls_back_when_terminal_is_too_narrow(monkeypatch):
+    monkeypatch.setattr(interactive, "banner", lambda: "L1\n" + "X" * 30)
+    monkeypatch.setattr(interactive, "LOGO", "L1\nL2")
+    monkeypatch.setattr(interactive.shutil, "get_terminal_size",
+                        lambda fallback: (20, 24))
+    stream = io.StringIO()
+    sleeps = []
+    interactive.animate_banner(stream=stream, sleep=sleeps.append, enabled=True)
+    assert sleeps == []
+    assert "\033[" not in stream.getvalue()
+    assert stream.getvalue() == "L1\n" + "X" * 30 + "\n"
 
 
 def test_animate_banner_disabled_prints_once_without_escapes(monkeypatch):

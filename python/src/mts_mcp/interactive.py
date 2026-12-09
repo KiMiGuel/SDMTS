@@ -21,11 +21,11 @@ _BANNER_STEP = 0.04  # seconds per revealed logo line (11 lines -> 0.44s)
 LOGO = r"""  .---------------------.  
  /                   **  \ 
 |        ###              |
-|        ###  ##          |
 |        ###   ##         |
+|        ###    ##        |
 |        ###     ##       |
+|        ###    ##        |
 |        ###   ##         |
-|        ###  ##          |
 |        ###              |
  \                       / 
   .---------------------.  """
@@ -160,12 +160,19 @@ def animate_banner(stream=None, sleep=None, enabled: bool = True) -> None:
     """Reveal the logo line by line, or print the whole banner in one shot.
 
     ``enabled`` is decided by the caller (:func:`_animation_enabled`); when it is
-    false the banner is written once with no escape sequences and no sleeps.
+    false the banner is written once with no cursor-motion escapes and no
+    sleeps (SGR color codes may still be present if color is enabled).
+    Animation is also skipped when the terminal is narrower than the widest
+    banner line, because wrapped lines would break the cursor-up redraw.
     """
     out = sys.stdout if stream is None else stream
     nap = time.sleep if sleep is None else sleep
     lines = banner().splitlines()
     logo_lines = len(LOGO.splitlines())
+    if enabled:
+        widest = max((_display_width(line) for line in lines), default=0)
+        if shutil.get_terminal_size((80, 24))[0] < widest:
+            enabled = False
     if not enabled:
         out.write("\n".join(lines) + "\n")
         out.flush()

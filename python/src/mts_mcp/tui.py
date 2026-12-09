@@ -78,7 +78,9 @@ def panel(
 
     title_text = _truncate(title.upper(), text_width, ellipsis).ljust(text_width)
     if border_color and not ascii_only:
-        title_text = f"\033[1m{title_text}\033[0m"
+        # No inner reset: the border-color wrap's reset also ends the bold, so
+        # the title row's trailing border glyph stays inside the color span.
+        title_text = f"\033[1m{title_text}"
     rows = [
         top_left + horizontal * inner + top_right,
         side + " " + title_text + " " + side,
