@@ -2,46 +2,55 @@
 from __future__ import annotations
 
 import getpass
+import os
 import shutil
 import subprocess
 import sys
 
 from . import config, oba, service
 
-LOGO = r"""        ..::::::::::::::::::::::::::::::::::::::::::::..
-      :-::..                                         .::-:.
-    :-.                                                  .--
-  .=:                                                      .=.
-  =.                                              ::::      .=.
- -:                                              .++++:      :-
- =.                                               ====:       =
- =.                                                           =
- =.                                                           =
- =.             .***************=                             =
- =.             :@@@@@@@@@@@@@@@%-:                           =
- =.             .::::-%@%@%=::*@@@@%#+-:.                     =
- =.                   #@%@%.   :=+#%@@@@%#+=:.                =
- =.                   #@%@%.       .:=+#%@@@@%#*.             =
- =.                   #@%@%.             .-+#@@@-             =
- =.                   #@%@%.            .-=*%@@@-             =
- =.                   #@%@%.       :-+*%@@@@%#*=.             =
- =.                   #@%@%.  .-+*%@@@@%#*=:.                 =
- =.              .....#@%@%:  +@@@%#*=:.                      =
- =.             :%%%%%@@@@@%%%%@#:.                           =
- =.             :%##############+                             =
- =.                                                           =
- =.                                                           =
- =.                                                           =
- =.                                                           =
- =.                                                          .=
- --                                                          :-
-  =:                                                        .=
-   -:                                                      :-.
-    :-:.                                                 :-:
-      .--:...                                      ...::-:.
-         ..:::::::::::::::::::::::::::::::::::::::::::."""
+LOGO = r"""   .-==================-.
+  /                      \
+ |   .::::::::::::::.     |
+ |   :  @@@@@@@@@@  :     |
+ | .::   @@ :: @@   ::.   |
+ | : #   @@ :: @@   # :   |
+ | '::   @@ :: @@   ::'   |
+ |   :  @@@@@@@@@@  :     |
+ |   '::::::::::::::'     |
+  \                      /
+   '-==================-'"""
 
 TITLE = "Route Planner by KiMiGuEL"
+COMPANY = "INDEPENTEST LLC"
+WEBSITE = "https://www.indepentest.pro"
+
+RED = "38;5;160"  # MTS red
+GREEN = "32"
+BOLD = "1"
+DIM = "2"
+
+
+def _color_enabled(stream=None) -> bool:
+    stream = stream or sys.stdout
+    return stream.isatty() and not os.environ.get("NO_COLOR")
+
+
+def _c(text: str, code: str) -> str:
+    if not _color_enabled():
+        return text
+    return f"\033[{code}m{text}\033[0m"
+
+
+def banner() -> str:
+    return "\n".join(
+        [
+            _c(LOGO, RED),
+            "",
+            _c(TITLE, BOLD),
+            _c(f"{COMPANY}  {WEBSITE}", DIM),
+        ]
+    )
 
 
 def _ask(prompt: str) -> str:
@@ -86,36 +95,37 @@ def open_mapscii() -> int:
 
 
 def run() -> int:
-    print(LOGO)
-    print(TITLE)
+    print(banner())
     print()
-    print("Mode: Pedestrian (walking)   |   MTS data is fetched automatically if missing")
-    print()
-    print(service.status_text())
+    if oba.configured():
+        print(f"San Diego MTS, walking directions, {_c('real-time arrivals on', GREEN)}.")
+    else:
+        print(_c("San Diego MTS, walking directions, schedules only.", DIM))
     print()
     if not oba.configured() and _ask(
-        "OneBusAway real-time is not configured. Set up your MTS API key now? [Y/n] "
+        "Set up your MTS API key now? [Y/n] "
     ).lower() in ("", "y", "yes"):
         setup_oba_key()
         print()
     while True:
-        origin = _ask("From: ")
-        if not origin:
+        origin = _ask("From (or q to quit): ")
+        if not origin or origin.lower() in ("q", "quit", "exit"):
             return 0
         destination = _ask("To: ")
         if not destination:
+            print(_c("Trip cancelled.", DIM))
             continue
-        leave_at = _ask("Leave at (e.g. '8:00' or 'tomorrow 7:30', blank = now): ")
+        leave_at = _ask("Leave at (blank = now, e.g. 8:00 or tomorrow 7:30): ")
         arrive_by = ""
         if not leave_at:
-            arrive_by = _ask("Arrive by (e.g. 'tomorrow 8:00', blank = depart now): ")
+            arrive_by = _ask("Arrive by (blank = depart now): ")
         print()
         try:
             print(service.plan_trip_text(origin, destination, leave_at or "now", arrive_by, sketch=True))
         except ValueError as exc:
-            print(f"error: {exc}")
+            print(_c(f"error: {exc}", RED))
         print()
-        if _ask("Open interactive map (mapscii)? [y/N] ").lower() in ("y", "yes"):
+        if _ask("Open the map in your terminal? [y/N] ").lower() in ("y", "yes"):
             open_mapscii()
-        if _ask("Plan another trip? [y/N] ").lower() not in ("y", "yes"):
+        if _ask("Plan another trip? [Y/n] ").lower() in ("n", "no"):
             return 0
