@@ -1,3 +1,4 @@
+import io
 import re
 from types import SimpleNamespace
 
@@ -87,3 +88,89 @@ def test_trip_panels_no_itineraries_shows_single_header_panel():
     assert len(panels) == 1
     assert "No route found" in panels[0]
     assert "From A" in panels[0] and "To B" in panels[0]
+
+
+def test_animate_route_places_marker_and_redraws():
+    # Cells use UNTRIMMED grid rows: two blank rows were trimmed off the sketch.
+    sketch = (
+        "A....B\n\n"
+        "A  From A\nB  To B\no  MTS stop   *  transit   .  walk"
+    )
+    cells = [(2, col) for col in range(6)]
+    stream = io.StringIO()
+    sleeps = []
+    tui.animate_route(
+        sketch, cells, stream=stream, sleep=sleeps.append, marker="@", width=30
+    )
+    out = stream.getvalue()
+    assert "\033[" in out and "@" in out
+    assert "@....B" in out          # first frame: marker on the origin cell
+    assert "A....@" in out          # final frame: marker on the destination cell
+    assert "B  To B" in out         # legend survives the destination overwrite
+    assert sleeps and all(s == 0.12 for s in sleeps)
+    assert out.count("\033[") == len(sleeps) - 1  # one cursor-up per redraw
+
+
+def test_animate_route_skips_escape_codes_when_disabled():
+    stream = io.StringIO()
+    tui.animate_route(
+        "A....B", [(0, 0), (0, 5)], stream=stream,
+        sleep=lambda _: 1 / 0, enabled=False, marker="@", width=30,
+    )
+    out = stream.getvalue()
+    assert "\033[" not in out and out.count("@") == 1
+    assert "A....@" in out
+
+
+def test_animate_route_normalizes_trimmed_rows_and_ignores_cells_past_grid():
+    sketch = (
+        "A...\n....B\n\n"
+        "A  From A\nB  To B\no  MTS stop   *  transit   .  walk"
+    )
+    cells = [(3, 0), (3, 1), (4, 2), (4, 3), (4, 4), (7, 9)]
+    stream = io.StringIO()
+    tui.animate_route(sketch, cells, stream=stream, enabled=False, marker="@", width=30)
+    out = stream.getvalue()
+    assert "....@" in out           # row 4 -> displayed row 1, col 4
+    assert "marker 5/5" in out      # row 7 is past the two displayed grid rows
+    assert out.count("@") == 1
+
+
+def test_animate_route_caps_frames_for_long_paths():
+    sketch = "\n".join(["." * 60] * 16 + ["", "A  From", "B  To", "o  legend"])
+    cells = [(i % 16, i % 60) for i in range(200)]
+    stream = io.StringIO()
+    sleeps = []
+    tui.animate_route(sketch, cells, stream=stream, sleep=sleeps.append, marker="@")
+    out = stream.getvalue()
+    assert 2 <= len(sleeps) <= 80   # ~10s cap at 0.12s per frame
+    assert all(s == 0.12 for s in sleeps)
+    assert f"marker {len(sleeps)}/{len(sleeps)}" in out
+    assert "." * 19 + "@" in out   # sampled path ends on the last cell
+
+
+def test_animate_route_redraw_count_strips_color_escapes():
+    sketch = "A....B\n\nA  From\nB  To\no  legend"
+    cells = [(0, col) for col in range(6)]
+    stream = io.StringIO()
+    tui.animate_route(
+        sketch, cells, stream=stream, sleep=lambda _: None,
+        marker="@", width=30, border_color="32",
+    )
+    out = stream.getvalue()
+    first_panel = re.split(r"\033\[\d+A", out, maxsplit=1)[0]
+    line_count = len(re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", first_panel).rstrip("\n").splitlines())
+    assert f"\033[{line_count}A" in out
+    assert len(re.findall(r"\033\[\d+A", out)) == len(cells) - 1
+
+
+def test_animate_route_ascii_only_uses_ascii_marker_and_no_color():
+    stream = io.StringIO()
+    tui.animate_route(
+        "A....B", [(0, 0), (0, 5)], stream=stream, enabled=False,
+        width=30, ascii_only=True, border_color="32",
+    )
+    out = stream.getvalue()
+    assert "\033[" not in out
+    assert "@" in out and "◉" not in out
+    assert all(ord(ch) < 128 for ch in out)

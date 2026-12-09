@@ -7,6 +7,8 @@ code is supplied and ASCII mode is off.
 from __future__ import annotations
 
 import re
+import sys
+import time
 
 from . import fmt
 from .router import Itinerary
@@ -14,6 +16,8 @@ from .service import TripData
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 _NO_ROUTE = "No route found. Try widening the walk radius or another time."
+_FRAME_DELAY = 0.12
+_MAX_FRAMES = 80  # ~10s at 0.12s per frame
 
 
 def _truncate(line: str, width: int, ellipsis: str) -> str:
@@ -120,3 +124,114 @@ def trip_panels(
             )
         )
     return panels
+
+
+def _grid_row_count(lines: list[str]) -> int:
+    """Count sketch rows that belong to the map, excluding the legend trailer."""
+    for index in range(len(lines) - 1, -1, -1):
+        if not lines[index].strip():
+            return index
+    return len(lines)
+
+
+def _display_cells(
+    sketch: str, cells: list[tuple[int, int]]
+) -> tuple[list[str], list[tuple[int, int]]]:
+    """Map route cells onto the trimmed sketch rows actually shown to the user.
+
+    ``route_cells`` reports coordinates in the untrimmed 64x16 grid while
+    ``render_trip_ascii`` trims blank rows off both ends. The topmost painted
+    cell sits in the first displayed row, so its row is the leading trim count.
+    Cells landing past the displayed grid are dropped rather than drawn over a
+    legend row.
+    """
+    lines = sketch.splitlines()
+    grid_rows = _grid_row_count(lines)
+    offset = min((row for row, _ in cells), default=0)
+    placed = [
+        (row - offset, col)
+        for row, col in cells
+        if 0 <= row - offset < grid_rows and col >= 0
+    ]
+    return lines, placed
+
+
+def _sample_indices(total: int) -> list[int]:
+    """Pick at most ``_MAX_FRAMES`` cell indices, always ending on the destination."""
+    if total <= 0:
+        return []
+    if total <= _MAX_FRAMES:
+        return list(range(total))
+    return sorted(
+        {round(i * (total - 1) / (_MAX_FRAMES - 1)) for i in range(_MAX_FRAMES)}
+    )
+
+
+def _route_frame(
+    lines: list[str],
+    cell: tuple[int, int] | None,
+    marker: str,
+    index: int,
+    count: int,
+    width: int,
+    border_color: str,
+    ascii_only: bool,
+) -> tuple[str, int]:
+    """Render one panel frame and its display-line count for cursor-up redraws."""
+    rows = list(lines)
+    if cell is not None:
+        row, col = cell
+        line = rows[row].ljust(col)
+        rows[row] = line[:col] + marker + line[col + 1 :]
+    rows.append(f"marker {index}/{count}")
+    text = panel(
+        "Route", rows, width, border_color=border_color, ascii_only=ascii_only
+    )
+    raw_rows = text.splitlines()
+    clean = [_ANSI.sub("", row) for row in raw_rows]
+    # panel pads to `width` display columns; re-pad defensively after color so
+    # redraw row counts and widths are measured on display columns only.
+    rows = [row + " " * max(0, width - len(c)) for row, c in zip(raw_rows, clean)]
+    return "\n".join(rows), len(rows)
+
+
+def animate_route(
+    sketch: str,
+    cells: list[tuple[int, int]],
+    *,
+    width: int = 72,
+    stream=None,
+    sleep=None,
+    enabled: bool = True,
+    marker: str = "◉",
+    border_color: str = "",
+    ascii_only: bool = False,
+) -> None:
+    """Draw the route panel and rewrite it in place while a marker travels it.
+
+    When ``enabled`` is false (piped output, NO_COLOR, TERM=dumb or non-UTF-8
+    stdout) only the final frame is written: no cursor escapes and no sleeps.
+    """
+    out = sys.stdout if stream is None else stream
+    nap = time.sleep if sleep is None else sleep
+    if ascii_only:
+        marker = "@"
+    lines, placed = _display_cells(sketch, cells)
+    animate = enabled and bool(placed)
+    if animate:
+        stops = [placed[i] for i in _sample_indices(len(placed))]
+        count, start = len(stops), 1
+    else:
+        stops = [placed[-1] if placed else None]
+        count = len(placed)
+        start = count
+    for number, cell in enumerate(stops, start):
+        text, row_count = _route_frame(
+            lines, cell, marker, number, count, width, border_color, ascii_only
+        )
+        if animate and number > 1:
+            out.write(f"\033[{row_count}A")
+        out.write(text + "\n")
+        out.flush()
+        if animate:
+            nap(_FRAME_DELAY)
