@@ -34,6 +34,56 @@ def test_logo_is_compact():
     assert max(len(line) for line in interactive.LOGO.splitlines()) <= 30
 
 
+def test_logo_matches_previous_size():
+    lines = interactive.LOGO.splitlines()
+    assert len(lines) == 11
+    assert max(len(line) for line in lines) == 27
+
+
+def test_logo_pixels_well_formed():
+    px = interactive._LOGO_PIXELS
+    assert len(px) == 22
+    assert all(len(row) == 27 for row in px)
+    assert set("".join(px)) <= {"G", "W", "."}
+    # green border ring and isolated dot (rows 3-4, cols 21-22)
+    assert px[0].count("G") >= 20
+    assert px[3][21:23] == "GG" and px[4][21:23] == "GG"
+    assert px[3][23] == "." and px[2][21:23] == ".."
+    # white glyph: I stem with a dark counter before the chevron
+    assert px[10][9:12] == "WWW"
+    assert px[10][12] == "."
+
+
+def test_logo_colored_truecolor(monkeypatch):
+    monkeypatch.setenv("COLORTERM", "truecolor")
+    monkeypatch.setattr(interactive, "_color_enabled", lambda _s=None: True)
+    monkeypatch.setattr(interactive, "_utf8_stdout", lambda: True)
+    text = interactive.banner()
+    assert "38;2;29;220;114" in text  # green border/dot
+    assert "38;2;254;254;254" in text  # white glyph
+    assert "48;2;3;11;19" in text  # dark background
+    assert len(text.splitlines()) == 11 + 3
+
+
+def test_logo_colored_256(monkeypatch):
+    monkeypatch.delenv("COLORTERM", raising=False)
+    monkeypatch.setenv("TERM", "xterm-256color")
+    monkeypatch.setattr(interactive, "_color_enabled", lambda _s=None: True)
+    monkeypatch.setattr(interactive, "_utf8_stdout", lambda: True)
+    text = interactive.banner()
+    assert "38;5;41" in text  # nearest 256-color green
+    assert "48;5;16" in text
+
+
+def test_term_dumb_disables_color(monkeypatch):
+    from types import SimpleNamespace
+
+    tty = SimpleNamespace(isatty=lambda: True)
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setenv("TERM", "dumb")
+    assert not interactive._color_enabled(tty)
+
+
 
 def test_setup_oba_key_saves_valid_key(tmp_path, monkeypatch):
     p = tmp_path / "config.json"

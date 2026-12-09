@@ -9,17 +9,50 @@ import sys
 
 from . import config, oba, service
 
-LOGO = r"""   .-==================-.
-  /                      \
- |   .::::::::::::::.     |
- |   :  @@@@@@@@@@  :     |
- | .::   @@ :: @@   ::.   |
- | : #   @@ :: @@   # :   |
- | '::   @@ :: @@   ::'   |
- |   :  @@@@@@@@@@  :     |
- |   '::::::::::::::'     |
-  \                      /
-   '-==================-'"""
+# Plain-text fallback (NO_COLOR / non-TTY / TERM=dumb): same 27x11 footprint
+# as the previous logo. The colored rendering samples INDP_LOGO_CLEAN.png
+# (green #1DDC72 border and dot, white #FEFEFE glyph, background #030B13)
+# onto a 27x22 pixel grid, drawn as half-block rows.
+LOGO = r"""  .---------------------.
+ /                   **  \
+|                    **   |
+|      #########          |
+|        ### ########     |
+|        ###   ######     |
+|      ##########         |
+|      #######            |
+|                         |
+ \                       /
+  .---------------------."""
+
+_LOGO_PIXELS = (
+    "...GGGGGGGGGGGGGGGGGGGGG...",
+    "..GG....................G..",
+    ".G.......................G.",
+    "G....................GG...G",
+    "G....................GG...G",
+    "G.........................G",
+    "G......WWWWWWW............G",
+    "G......WWWWWWWW...........G",
+    "G........WWW.WWWWWW.......G",
+    "G........WWW....WWWWW.....G",
+    "G........WWW......WWW.....G",
+    "G........WWW...WWWWW......G",
+    "G........WWW.WWWW.........G",
+    "G......WWWWWWW............G",
+    "G......WWWWWWW............G",
+    "G.........................G",
+    "G.........................G",
+    "G.........................G",
+    "GG........................G",
+    ".G.......................G.",
+    "..GG...................GG..",
+    "...GGGGGGGGGGGGGGGGGGGGG...",
+)
+
+_LOGO_RGB = {"G": (29, 220, 114), "W": (254, 254, 254), ".": (3, 11, 19)}
+_LOGO_256 = {"G": 41, "W": 231, ".": 16}
+_LOGO_16 = {"G": ("92", "102"), "W": ("97", "107"), ".": ("30", "40")}
 
 TITLE = "Route Planner by KiMiGuEL"
 COMPANY = "INDEPENTEST LLC"
@@ -33,7 +66,11 @@ DIM = "2"
 
 def _color_enabled(stream=None) -> bool:
     stream = stream or sys.stdout
-    return stream.isatty() and not os.environ.get("NO_COLOR")
+    return (
+        stream.isatty()
+        and not os.environ.get("NO_COLOR")
+        and os.environ.get("TERM") != "dumb"
+    )
 
 
 def _c(text: str, code: str) -> str:
@@ -42,10 +79,44 @@ def _c(text: str, code: str) -> str:
     return f"\033[{code}m{text}\033[0m"
 
 
+def _utf8_stdout() -> bool:
+    return (getattr(sys.stdout, "encoding", "") or "").upper().startswith("UTF")
+
+
+def _logo_codes() -> dict[str, tuple[str, str]]:
+    if os.environ.get("COLORTERM") in ("truecolor", "24bit"):
+        return {
+            k: (f"38;2;{r};{g};{b}", f"48;2;{r};{g};{b}")
+            for k, (r, g, b) in _LOGO_RGB.items()
+        }
+    if "256color" in os.environ.get("TERM", ""):
+        return {k: (f"38;5;{n}", f"48;5;{n}") for k, n in _LOGO_256.items()}
+    return dict(_LOGO_16)
+
+
+def _logo_colored() -> str:
+    codes = _logo_codes()
+    lines = []
+    for r in range(0, len(_LOGO_PIXELS), 2):
+        top, bottom = _LOGO_PIXELS[r], _LOGO_PIXELS[r + 1]
+        parts, cur = [], None
+        for a, b in zip(top, bottom):
+            ch = "█" if a == b else "▀"
+            style = (codes[a][0], codes[b][1], ch)
+            if style != cur:
+                parts.append(f"\033[{style[0]};{style[1]}m")
+                cur = style
+            parts.append(ch)
+        parts.append("\033[0m")
+        lines.append("".join(parts))
+    return "\n".join(lines)
+
+
 def banner() -> str:
+    logo = _logo_colored() if _color_enabled() and _utf8_stdout() else LOGO
     return "\n".join(
         [
-            _c(LOGO, RED),
+            logo,
             "",
             _c(TITLE, BOLD),
             _c(f"{COMPANY}  {WEBSITE}", DIM),
