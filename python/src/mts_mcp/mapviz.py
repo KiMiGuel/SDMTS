@@ -174,17 +174,17 @@ def _bresenham(a: tuple[int, int], b: tuple[int, int]):
             c += sc
 
 
-def render_trip_ascii(
+def _sketch_grid(
     feed: Feed,
     itinerary: Itinerary,
     origin: tuple[str, float, float],
     destination: tuple[str, float, float],
     width: int = 64,
     height: int = 16,
-) -> str:
-    """Draw the route on a character grid: A=start, B=end, o=stop, *=transit, .=walk."""
-    o_label, o_lat, o_lon = origin
-    d_label, d_lat, d_lon = destination
+) -> tuple[list[list[str]], list[tuple[int, int]]]:
+    """Return the untrimmed sketch grid and its ordered (row, col) marker cells."""
+    _, o_lat, o_lon = origin
+    _, d_lat, d_lon = destination
     o_pt, d_pt = (o_lat, o_lon), (d_lat, d_lon)
 
     legs: list[tuple[str, list[tuple[float, float]]]] = []
@@ -194,7 +194,7 @@ def render_trip_ascii(
             legs.append((leg.kind, pts))
     all_pts = [p for _, pts in legs for p in pts] + [o_pt, d_pt]
     if len(all_pts) < 2:
-        return ""
+        return [], []
 
     lat_min, lat_max = min(p[0] for p in all_pts), max(p[0] for p in all_pts)
     lon_min, lon_max = min(p[1] for p in all_pts), max(p[1] for p in all_pts)
@@ -212,16 +212,23 @@ def render_trip_ascii(
 
     grid = [[" "] * width for _ in range(height)]
 
-    def put(row: int, col: int, ch: str, overwrite: bool = False) -> None:
+    def put(row: int, col: int, ch: str, overwrite: bool = False) -> bool:
         if 0 <= row < height and 0 <= col < width and (overwrite or grid[row][col] == " "):
             grid[row][col] = ch
+            return True
+        return False
+
+    o_cell = to_cell(*o_pt)
+    d_cell = to_cell(*d_pt)
+    cells: list[tuple[int, int]] = [o_cell]
 
     for kind, pts in legs:
-        cells = [to_cell(*p) for p in pts]
+        leg_cells = [to_cell(*p) for p in pts]
         ch = "." if kind == "walk" else "*"
-        for a, b in itertools.pairwise(cells):
+        for a, b in itertools.pairwise(leg_cells):
             for row, col in _bresenham(a, b):
-                put(row, col, ch)
+                if put(row, col, ch):
+                    cells.append((row, col))
 
     for kind, pts in legs:
         if kind != "ride":
@@ -230,10 +237,26 @@ def render_trip_ascii(
             row, col = to_cell(*p)
             put(row, col, "o", overwrite=True)
 
-    row, col = to_cell(*o_pt)
-    put(row, col, "A", overwrite=True)
-    row, col = to_cell(*d_pt)
-    put(row, col, "B", overwrite=True)
+    cells.append(d_cell)
+    put(*o_cell, "A", overwrite=True)
+    put(*d_cell, "B", overwrite=True)
+    return grid, cells
+
+
+def render_trip_ascii(
+    feed: Feed,
+    itinerary: Itinerary,
+    origin: tuple[str, float, float],
+    destination: tuple[str, float, float],
+    width: int = 64,
+    height: int = 16,
+) -> str:
+    """Draw the route on a character grid: A=start, B=end, o=stop, *=transit, .=walk."""
+    o_label, _, _ = origin
+    d_label, _, _ = destination
+    grid, cells = _sketch_grid(feed, itinerary, origin, destination, width, height)
+    if not cells:
+        return ""
 
     lines = ["".join(r).rstrip() for r in grid]
     while lines and not lines[0]:
@@ -247,3 +270,15 @@ def render_trip_ascii(
         "o  MTS stop   *  transit   .  walk",
     ]
     return "\n".join(lines)
+
+
+def route_cells(
+    feed: Feed,
+    itinerary: Itinerary,
+    origin: tuple[str, float, float],
+    destination: tuple[str, float, float],
+    width: int = 64,
+    height: int = 16,
+) -> list[tuple[int, int]]:
+    """Ordered (row, col) marker cells along the ASCII sketch: origin first, destination last."""
+    return _sketch_grid(feed, itinerary, origin, destination, width, height)[1]

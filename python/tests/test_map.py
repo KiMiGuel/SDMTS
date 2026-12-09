@@ -3,7 +3,7 @@ from pathlib import Path
 
 from mts_mcp import router
 from mts_mcp.gtfs import Feed
-from mts_mcp.mapviz import render_trip_ascii, render_trip_map
+from mts_mcp.mapviz import _sketch_grid, render_trip_ascii, render_trip_map, route_cells
 
 
 def _plan():
@@ -55,6 +55,31 @@ def test_render_trip_ascii_sketch():
     assert "A" in text and "B" in text
     assert any(ch in text for ch in "*.")
     assert "o" in text
+
+
+def test_route_cells_matches_the_sketch():
+    feed, o, d, itineraries = _plan()
+    origin = ("Otay Mesa Transit Center", o[2], o[3])
+    dest = ("Iris Avenue Transit Center", d[2], d[3])
+    try:
+        cells = route_cells(feed, itineraries[0], origin, dest)
+        grid, _ = _sketch_grid(feed, itineraries[0], origin, dest)
+        text = render_trip_ascii(feed, itineraries[0], origin, dest)
+    finally:
+        feed.close()
+
+    assert len(cells) >= 2 and cells[0] != cells[-1]
+    assert grid[cells[0][0]][cells[0][1]] == "A"
+    assert grid[cells[-1][0]][cells[-1][1]] == "B"
+    for r, c in cells:
+        assert 0 <= r < len(grid) and 0 <= c < len(grid[0])
+        assert grid[r][c] in "Ao*.B"
+    assert any(grid[r][c] == "o" for r, c in cells)
+
+    assert "Otay Mesa Transit Center" in text
+    assert "Iris Avenue Transit Center" in text
+    assert "A" in text and "B" in text
+    assert "o  MTS stop   *  transit   .  walk" in text
 
 
 def test_render_trip_map_shows_intermediate_arrivals(tmp_path: Path):
