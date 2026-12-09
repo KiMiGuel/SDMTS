@@ -18,6 +18,7 @@ Version: 1.1.0
   server. Endpoint: `https://realtime.sdmts.com/api`.
 
 ## Known issues
-- OpenCode `mts-transit` MCP fails under `protocol: auto` (probe/fallback race
-  with the MCP SDK v2 server). Fix: set `"protocol": "2026-07-28"` for the
-  server in `~/.config/opencode/opencode.json` (not applied yet).
+- OpenCode `mts-transit` MCP: `protocol: auto` can race the MCP SDK v2
+  handshake and fail with `-32022`. Pin `"protocol": "2026-07-28"` in
+  `~/.config/opencode/opencode.json` (applied locally; documented in the
+  README for other OpenCode users).

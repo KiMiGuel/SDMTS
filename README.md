@@ -65,6 +65,19 @@ Environment variables take precedence over the saved file:
 | `OBA_BASE_URL` | OneBusAway server base URL (default `https://realtime.sdmts.com/api`) |
 | `OBA_API_KEY` | OneBusAway application key from MTS |
 
+### OpenCode
+
+OpenCode's `protocol: auto` probe can race this server's MCP SDK v2
+handshake and fail with `-32022`. Pin the protocol in your `opencode.json`:
+
+```json
+"mts-transit": {
+  "type": "local",
+  "protocol": "2026-07-28",
+  "command": ["mts-mcp", "serve"]
+}
+```
+
 ## Data attribution
 
 Schedule data (c) San Diego Metropolitan Transit System, used under the MTS
