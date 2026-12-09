@@ -9,15 +9,15 @@ address geocoding, and OneBusAway real-time arrivals.
   including walking access/egress/transfers between stops.
 - **Geocoding** - resolves addresses via OpenStreetMap Nominatim, and matches
   MTS stop names before hitting the network.
-- **Real-time** - OneBusAway arrivals once `OBA_BASE_URL` and `OBA_API_KEY`
-  are configured (MTS developer key required).
+- **Real-time** - OneBusAway arrivals. Set your MTS developer API key
+  from the menu on first run, or run `mts-mcp config`.
 - **Trip maps** - renders an itinerary as an interactive HTML map (folium).
 - Works fully offline for schedules once the GTFS feed is cached.
 
 ## Quickstart (Python)
 
 One package, one launcher: everything runs through `mts-mcp` (or the identical
-`python -m mts_mcp`). The npm package is just a forwarder to it.
+`python -m mts_mcp`). The npm package forwards to it.
 
 ```sh
 cd python
@@ -27,6 +27,7 @@ mts-mcp plan "Otay Mesa Transit Center" "Iris Avenue Transit Center" --time 08:0
 mts-mcp plan "Otay Mesa Transit Center" "Iris Avenue Transit Center" --time 08:00 --sketch
 mts-mcp map "Otay Mesa Transit Center" "Iris Avenue Transit Center" --time 08:00 --open
 mts-mcp                # interactive wizard: From / To / Arrive by (pedestrian mode)
+mts-mcp config         # set/update/clear the MTS API key for real-time data
 mts-mcp mapscii        # pan/zoom map right in the terminal (npx mapscii)
 mts-mcp serve          # run as an MCP server (stdio)
 ```
@@ -48,13 +49,20 @@ npx mts-oba-mcp plan "Otay Mesa Transit Center" "Iris Avenue Transit Center" --t
 It looks for `mts-mcp` on PATH, then a Python install of `mts_mcp`, then `uvx`
 (which fetches the package from PyPI). Requires Node 18+ and Python 3.10+.
 
-## Environment
+## Configuration
+
+`mts-mcp config` (or the menu's first-run prompt) saves your MTS API key in
+`~/.config/mts-oba-mcp/config.json` (directory `0700`, file `0600`). The
+OneBusAway endpoint defaults to the MTS server at
+`https://realtime.sdmts.com/api`.
+
+Environment variables take precedence over the saved file:
 
 | Variable | Purpose |
 | --- | --- |
 | `MTS_MCP_DATA` | Cache directory for the GTFS zip and SQLite index |
 | `MTS_GTFS_URL` | Override the GTFS feed URL |
-| `OBA_BASE_URL` | OneBusAway server base URL (e.g. `https://api.sdmts.com`) |
+| `OBA_BASE_URL` | OneBusAway server base URL (default `https://realtime.sdmts.com/api`) |
 | `OBA_API_KEY` | OneBusAway application key from MTS |
 
 ## Data attribution

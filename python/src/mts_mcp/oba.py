@@ -20,10 +20,11 @@ def configured() -> bool:
     return bool(config.OBA_BASE_URL and config.OBA_API_KEY)
 
 
-def _get(method: str, **params):
-    if not configured():
-        raise OBAError("OneBusAway real-time is not configured. Set OBA_BASE_URL and OBA_API_KEY.")
-    params["key"] = config.OBA_API_KEY
+def _get(method: str, key: str | None = None, **params):
+    api_key = key or config.OBA_API_KEY
+    if not (config.OBA_BASE_URL and api_key):
+        raise OBAError("OneBusAway real-time is not configured. Set your MTS API key first.")
+    params["key"] = api_key
     url = f"{config.OBA_BASE_URL.rstrip('/')}/api/where/{method}.json?" + urllib.parse.urlencode(params)
     req = urllib.request.Request(url, headers={"User-Agent": config.USER_AGENT})
     with urllib.request.urlopen(req, timeout=20) as resp:
@@ -31,6 +32,17 @@ def _get(method: str, **params):
     if payload.get("code") != 200:
         raise OBAError(payload.get("text", "OneBusAway request failed"))
     return payload.get("data", {})
+
+
+def check_key(key: str) -> tuple[bool, str]:
+    """Validate a candidate API key against the live OneBusAway server."""
+    try:
+        _get("config", key=key)
+    except OBAError as exc:
+        return False, str(exc)
+    except (OSError, ValueError) as exc:
+        return False, f"could not reach OneBusAway: {exc}"
+    return True, "key accepted"
 
 
 def arrivals(stop_id: str) -> list[dict]:

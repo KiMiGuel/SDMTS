@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import heapq
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date
 
 from . import config
@@ -150,15 +150,16 @@ def _search(
                 parent[other[0]] = ("walk", sid, int(dist))
                 heapq.heappush(pq, (nt, other[0]))
 
-        # board trips
+        # board trips (keep a buffer when changing vehicles)
         if rides.get(sid, 0) >= max_rides:
             continue
+        board_buffer = config.TRANSFER_BUFFER_S if rides.get(sid, 0) else 0
         for tid, idx in day.stop_trips.get(sid, ()):
             if tid in boarded or tid not in day.trip_stops:
                 continue
             trip = day.trip_stops[tid]
             _, _, dep = trip[idx]
-            if dep is None or dep < t:
+            if dep is None or dep < t + board_buffer:
                 continue
             boarded.add(tid)
             for j in range(idx + 1, len(trip)):
@@ -224,6 +225,27 @@ def _search(
         else:
             merged.append(leg)
     return Itinerary(merged)
+
+
+def plan_one(
+    feed: Feed,
+    origin: tuple[float, float],
+    dest: tuple[float, float],
+    service_date: date,
+    depart: int,
+    max_walk_m: float = 800,
+    transfer_walk_m: float = 400,
+    max_rides: int = 4,
+    index: StopIndex | None = None,
+) -> Itinerary | None:
+    """Earliest-arrival itinerary from `depart`, including walk-only options.
+
+    `index` can be reused across calls; arrival is monotone non-decreasing in
+    `depart`, which makes this safe to binary-search.
+    """
+    day = feed.day_data(service_date)
+    idx = index or StopIndex(feed.stops())
+    return _search(day, idx, origin, dest, depart, max_walk_m, transfer_walk_m, max_rides)
 
 
 def plan(

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from geopy.exc import GeopyError
 from geopy.extra.rate_limiter import RateLimiter
 from geopy.geocoders import Nominatim
 
@@ -28,7 +29,7 @@ class Place:
 def _nominatim(query: str, limit: int) -> list[Place]:
     try:
         results = _geocode(query, exactly_one=False, limit=limit, viewbox=_VIEWBOX)
-    except Exception:
+    except (GeopyError, OSError, ValueError):
         return []
     if not results:
         return []

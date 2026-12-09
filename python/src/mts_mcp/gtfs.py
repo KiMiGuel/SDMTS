@@ -14,6 +14,7 @@ import zipfile
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
+from typing import ClassVar
 
 from . import config
 
@@ -186,14 +187,14 @@ class DayData:
 class Feed:
     """Read access to the indexed GTFS data."""
 
-    _DAY_CACHE: dict[tuple[str, str], DayData] = {}
+    _DAY_CACHE: ClassVar[dict[tuple[str, str], DayData]] = {}
 
     def __init__(self, conn: sqlite3.Connection):
         self.conn = conn
         self._stops: list[tuple[str, str, float, float]] | None = None
 
     @classmethod
-    def open(cls) -> "Feed":
+    def open(cls) -> Feed:
         build_db()
         return cls(sqlite3.connect(config.DB_PATH))
 

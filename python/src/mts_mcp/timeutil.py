@@ -44,8 +44,24 @@ def parse_when(when: str | None) -> tuple[date, int]:
             secs = 8 * 3600  # date-only input defaults to 8 AM
         return dt.date(), secs
 
+    parts = w.split(None, 1)
+    if len(parts) == 2:
+        try:
+            d = date.fromisoformat(parts[0])
+        except ValueError:
+            pass
+        else:
+            _, secs = parse_when(parts[1])
+            return d, secs
+
     if ":" in w:
-        h, m = w.split(":")[:2]
-        return base or n.date(), int(h) * 3600 + int(m) * 60
+        hm, ampm = w.replace(" ", "").lower(), ""
+        if hm.endswith(("am", "pm")):
+            hm, ampm = hm[:-2], hm[-2:]
+        h, m = hm.split(":")[:2]
+        hh, mm = int(h), int(m)
+        if ampm:
+            hh = hh % 12 + (12 if ampm == "pm" else 0)
+        return base or n.date(), hh * 3600 + mm * 60
 
     raise ValueError(f"Cannot understand time {when!r}. Use 'now', 'HH:MM', 'tomorrow HH:MM' or an ISO date.")

@@ -1,6 +1,7 @@
 """Small formatting helpers shared by the CLI and MCP tools."""
 from __future__ import annotations
 
+from . import config
 from .router import Itinerary
 
 
@@ -30,8 +31,14 @@ def fmt_itinerary(it: Itinerary, number: int | None = None) -> str:
                 f"  {fmt_time(leg.depart)}  Route {leg.route} toward {leg.headsign}"
                 f"  (arrive {fmt_time(leg.arrive)} at {leg.to_name})"
             )
+    arrive = f"  Arrive {fmt_time(it.arrive)}"
+    if config.ARRIVAL_BUFFER_S:
+        arrive += (
+            f" (allow {config.ARRIVAL_BUFFER_S // 60} min buffer"
+            f" -> {fmt_time(it.arrive + config.ARRIVAL_BUFFER_S)})"
+        )
     lines.append(
-        f"  Arrive {fmt_time(it.arrive)} | {it.duration // 60} min total"
+        f"{arrive} | {it.duration // 60} min total"
         f" | {it.transfers} transfer(s) | walk {fmt_walk(it.walk_m)}"
     )
     return "\n".join(lines)

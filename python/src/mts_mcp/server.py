@@ -23,12 +23,14 @@ def geocode_address(query: str) -> str:
 
 
 @mcp.tool()
-def plan_trip(origin: str, destination: str, depart_at: str = "now", arrive_by: str = "", alternatives: int = 3) -> str:
+def plan_trip(origin: str, destination: str, depart_at: str = "now", arrive_by: str = "", alternatives: int = 4) -> str:
     """Plan an MTS trip between two places.
 
     origin/destination may be addresses or stop names. depart_at accepts 'now',
-    'HH:MM', 'tomorrow HH:MM' or ISO datetime; alternatively set arrive_by.
-    Returns up to `alternatives` itineraries with walking transfers.
+    'HH:MM', 'tomorrow HH:MM' or ISO datetime; alternatively set arrive_by to
+    get the latest trip that still arrives by that time (arrival buffer
+    included). Returns up to `alternatives` itineraries when departing at a
+    time.
     """
     return service.plan_trip_text(origin, destination, depart_at, arrive_by, alternatives)
 

@@ -1,9 +1,11 @@
 """Interactive HTML trip maps rendered with folium."""
 from __future__ import annotations
 
+import itertools
 import math
 from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import folium
 
@@ -31,7 +33,7 @@ def _trip_stops(feed: Feed, trip_id: str) -> list[tuple[str, int | None, int | N
 def _default_path() -> Path:
     maps = config.DATA_DIR / "maps"
     maps.mkdir(parents=True, exist_ok=True)
-    return maps / f"trip-{datetime.now():%Y%m%d-%H%M%S}.html"
+    return maps / f"trip-{datetime.now(ZoneInfo(config.TIMEZONE)):%Y%m%d-%H%M%S}.html"
 
 
 def render_trip_map(
@@ -204,8 +206,8 @@ def render_trip_ascii(
     pad_y = (height - span_y * scale) / 2
 
     def to_cell(lat: float, lon: float) -> tuple[int, int]:
-        col = int(round((lon - lon_min) * math.cos(mid) * scale + pad_x))
-        row = int(round((lat_max - lat) * scale + pad_y))
+        col = round((lon - lon_min) * math.cos(mid) * scale + pad_x)
+        row = round((lat_max - lat) * scale + pad_y)
         return row, col
 
     grid = [[" "] * width for _ in range(height)]
@@ -217,7 +219,7 @@ def render_trip_ascii(
     for kind, pts in legs:
         cells = [to_cell(*p) for p in pts]
         ch = "." if kind == "walk" else "*"
-        for a, b in zip(cells, cells[1:]):
+        for a, b in itertools.pairwise(cells):
             for row, col in _bresenham(a, b):
                 put(row, col, ch)
 

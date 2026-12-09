@@ -2,9 +2,48 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 from . import service
+
+
+def _clear_saved_key() -> None:
+    from . import config
+
+    data = config.load_config_file()
+    data.pop("oba_api_key", None)
+    config.save_config_file(data)
+    config.OBA_API_KEY = ""
+
+
+def config_command(args, ask=None, ask_secret=None) -> int:
+    """Show saved settings and offer to set or clear the MTS API key."""
+    from . import config
+    from .interactive import _ask, _ask_secret, setup_oba_key
+
+    ask = ask or _ask
+    ask_secret = ask_secret or _ask_secret
+
+    print(f"Config file: {config.CONFIG_PATH}")
+    print(f"Base URL:    {config.OBA_BASE_URL}")
+    print(f"API key:     {config.mask_secret(config.OBA_API_KEY)}")
+    if os.environ.get("OBA_API_KEY"):
+        print("note: OBA_API_KEY is set in the environment and takes precedence over the saved key.")
+
+    if args.clear:
+        _clear_saved_key()
+        print("Saved API key removed.")
+        return 0
+
+    if ask("Set/update the API key? [y/N] ").lower() in ("y", "yes"):
+        setup_oba_key(ask=ask, ask_secret=ask_secret)
+    elif config.load_config_file().get("oba_api_key") and ask(
+        "Remove the saved API key? [y/N] "
+    ).lower() in ("y", "yes"):
+        _clear_saved_key()
+        print("Saved API key removed.")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -19,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--date", help="YYYY-MM-DD (default today)")
     p.add_argument("--time", help="HH:MM (default now)")
     p.add_argument("--arrive-by", default="", help="latest acceptable arrival, e.g. 'tomorrow 17:30'")
-    p.add_argument("--alternatives", type=int, default=3)
+    p.add_argument("--alternatives", type=int, default=4)
     p.add_argument("--sketch", action="store_true", help="draw the route as ASCII art")
 
     g = sub.add_parser("geocode", help="resolve an address or place")
@@ -48,6 +87,8 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--limit", type=int, default=10)
 
     sub.add_parser("status", help="GTFS index and configuration status")
+    c = sub.add_parser("config", help="show or change saved settings (MTS API key)")
+    c.add_argument("--clear", action="store_true", help="remove the saved API key")
     sub.add_parser("refresh", help="re-download and re-index the GTFS feed")
     sub.add_parser("mapscii", help="interactive map in the terminal (npx mapscii)")
     sub.add_parser("serve", help="run the MCP server on stdio")
@@ -88,6 +129,8 @@ def main(argv: list[str] | None = None) -> int:
             print(service.departures_text(args.stop, args.route, args.at, args.limit))
         elif args.cmd == "status":
             print(service.status_text())
+        elif args.cmd == "config":
+            return config_command(args)
         elif args.cmd == "refresh":
             from .gtfs import build_db, download_feed
 

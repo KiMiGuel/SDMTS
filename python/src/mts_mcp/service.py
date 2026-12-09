@@ -1,13 +1,11 @@
 """Plain-Python service functions shared by the MCP server and the CLI."""
 from __future__ import annotations
 
-from datetime import date
 from pathlib import Path
 
+from . import config, oba, router
 from . import geocode as geo
-from . import oba
-from . import router
-from .fmt import fmt_time, fmt_walk, fmt_itinerary
+from .fmt import fmt_itinerary, fmt_time
 from .gtfs import Feed
 from .mapviz import render_trip_ascii, render_trip_map
 from .router import StopIndex, haversine
@@ -143,8 +141,27 @@ def departures_text(stop_query: str, route: str = "", at: str = "now", limit: in
             lines.append(f"- unavailable: {exc}")
     else:
         lines.append("")
-        lines.append("(Real-time off: set OBA_BASE_URL and OBA_API_KEY once your MTS key arrives.)")
+        lines.append("(Real-time off: add your MTS API key from the menu or with 'mts-mcp config'.)")
     return "\n".join(lines)
+
+
+def _latest_feasible(plan_at, start: int, end: int, step: int = 300):
+    """Latest time on the grid whose plan is feasible (feasibility must be monotone).
+
+    Earliest-arrival is monotone non-decreasing in the departure time, so a
+    binary search finds the latest departure that still makes the deadline.
+    """
+    lo, hi = 0, max(0, (end - start) // step)
+    best = None
+    while lo <= hi:
+        k = (lo + hi) // 2
+        it = plan_at(start + k * step)
+        if it is None:
+            hi = k - 1
+        else:
+            best = it
+            lo = k + 1
+    return best
 
 
 def _plan_itineraries(
@@ -160,13 +177,14 @@ def _plan_itineraries(
     o_pt, d_pt = (o.lat, o.lon), (dst.lat, dst.lon)
     if arrive_by:
         target_date, target = parse_when(arrive_by)
-        best = None
-        t = max(0, target - 4 * 3600)
-        while t <= target:
-            its = router.plan(feed, o_pt, d_pt, target_date, t, limit=1)
-            if its and its[0].arrive <= target:
-                best = its[0]
-            t += 300
+        cutoff = max(0, target - config.ARRIVAL_BUFFER_S)
+        index = StopIndex(feed.stops())
+
+        def plan_at(t: int) -> router.Itinerary | None:
+            it = router.plan_one(feed, o_pt, d_pt, target_date, t, index=index)
+            return it if it is not None and it.arrive <= cutoff else None
+
+        best = _latest_feasible(plan_at, max(0, target - 4 * 3600), target)
         itineraries = [best] if best else []
         header = f"Arrive by {fmt_time(target)} on {target_date:%a %b %d}"
     else:
@@ -181,7 +199,7 @@ def plan_trip_text(
     destination: str,
     depart_at: str = "now",
     arrive_by: str = "",
-    alternatives: int = 3,
+    alternatives: int = 4,
     sketch: bool = False,
 ) -> str:
     feed = _feed()
@@ -262,5 +280,5 @@ def status_text() -> str:
     if oba.configured():
         lines.append(f"- OneBusAway: configured ({config.OBA_BASE_URL})")
     else:
-        lines.append("- OneBusAway: not configured (schedules only)")
+        lines.append("- OneBusAway: not configured (schedules only; run 'mts-mcp config')")
     return "\n".join(lines)
