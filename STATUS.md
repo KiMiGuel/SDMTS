@@ -5,7 +5,7 @@ Version: 1.1.0
 
 ## Current state
 - Python MCP server + CLI in `python/` (MCP SDK v2, `mcp>=2`), npm thin launcher in `bin/`.
-- Test suite: 45 passing (`python/.venv/bin/pytest -q`), ruff clean.
+- Test suite: 86 passing (`python/.venv/bin/pytest -q`), ruff clean.
 - GTFS index cache: `~/.cache/mts-oba-mcp/gtfs.sqlite`.
 - Trip planner returns up to 4 alternatives by default, with a 2 min transfer
   buffer and a 5 min arrival buffer shown on each itinerary.
@@ -20,6 +20,9 @@ Version: 1.1.0
   green `#1DDC72` rounded border + dot, white `#FEFEFE` glyph, `#030B13`
   background (truecolor / 256 / 16-color tiers, half-block rendering);
   plain-text fallback for `NO_COLOR`, non-TTY, or `TERM=dumb`.
+- Menu wizard asks "When are you travelling?" after `To:` with an explicit
+  leave-at (default) / arrive-by choice; blank arrive-by falls back to
+  leaving now.
 
 ## Known issues
 - OpenCode `mts-transit` MCP: resolved. The MCP SDK v2 server refuses the

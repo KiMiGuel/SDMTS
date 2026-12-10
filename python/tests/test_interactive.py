@@ -276,7 +276,7 @@ def test_run_uses_structured_planner_and_views(monkeypatch, capsys):
         sketch="A....B",
         cells=[(0, 0), (0, 5)],
     )
-    answers = iter(["From A", "To B", "08:00", "n", "n"])
+    answers = iter(["From A", "To B", "1", "08:00", "n", "n"])
     seen = {}
     prompts = []
 
@@ -336,3 +336,72 @@ def test_from_prompt_still_accepts_quit_words(monkeypatch):
             interactive, "_ask", lambda _p, replies=answers: next(replies)
         )
         assert interactive.run() == 0
+
+
+def _run_recording_plan(monkeypatch, answers):
+    """Run one wizard trip, recording plan_trip_data args and every prompt.
+
+    The planner raises ValueError so the loop takes its error path and asks
+    only the map / plan-another questions afterwards (final two answers).
+    """
+    seen = {}
+    prompts = []
+    replies = iter(answers)
+
+    def fake_ask(prompt):
+        prompts.append(prompt)
+        return next(replies)
+
+    def fake_data(*args, **kwargs):
+        seen["plan"] = (args, kwargs)
+        raise ValueError("stop after plan")
+
+    monkeypatch.setattr(oba, "configured", lambda: True)
+    monkeypatch.setattr(interactive, "animate_banner", lambda **kw: None)
+    monkeypatch.setattr(interactive, "_ask", fake_ask)
+    monkeypatch.setattr(service, "plan_trip_data", fake_data)
+
+    assert interactive.run() == 0
+    return seen["plan"], prompts
+
+
+def test_run_choice_one_asks_leave_at(monkeypatch):
+    plan, prompts = _run_recording_plan(
+        monkeypatch, ["From A", "To B", "1", "08:00", "n", "n"]
+    )
+    assert plan == (("From A", "To B", "08:00", ""), {"sketch": True})
+    assert "Choice [1]: " in prompts
+    assert "Leave at (blank = now, e.g. 8:00 or tomorrow 7:30): " in prompts
+    assert not any(p.startswith("Arrive by") for p in prompts)
+
+
+def test_run_choice_blank_defaults_to_leave_at(monkeypatch):
+    plan, prompts = _run_recording_plan(
+        monkeypatch, ["From A", "To B", "", "", "n", "n"]
+    )
+    assert plan == (("From A", "To B", "now", ""), {"sketch": True})
+    assert "Leave at (blank = now, e.g. 8:00 or tomorrow 7:30): " in prompts
+
+
+def test_run_unrecognized_choice_falls_back_to_leave_at(monkeypatch):
+    plan, prompts = _run_recording_plan(
+        monkeypatch, ["From A", "To B", "9", "tomorrow 7:30", "n", "n"]
+    )
+    assert plan == (("From A", "To B", "tomorrow 7:30", ""), {"sketch": True})
+    assert not any(p.startswith("Arrive by") for p in prompts)
+
+
+def test_run_choice_two_asks_arrive_by(monkeypatch):
+    plan, prompts = _run_recording_plan(
+        monkeypatch, ["From A", "To B", "2", "8:30", "n", "n"]
+    )
+    assert plan == (("From A", "To B", "now", "8:30"), {"sketch": True})
+    assert "Arrive by (e.g. 8:30 or tomorrow 7:30): " in prompts
+    assert not any(p.startswith("Leave at") for p in prompts)
+
+
+def test_run_arrive_by_blank_falls_back_to_leaving_now(monkeypatch):
+    plan, _prompts = _run_recording_plan(
+        monkeypatch, ["From A", "To B", "2", "", "n", "n"]
+    )
+    assert plan == (("From A", "To B", "now", ""), {"sketch": True})

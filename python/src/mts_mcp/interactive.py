@@ -251,10 +251,16 @@ def run() -> int:
         if not destination:
             print(_c("Trip cancelled.", DIM))
             continue
-        leave_at = _ask("Leave at (blank = now, e.g. 8:00 or tomorrow 7:30): ")
+        print("When are you travelling?")
+        print("  1) Leave at a time (default)")
+        print("  2) Arrive by a time")
+        choice = _ask("Choice [1]: ")
+        leave_at = ""
         arrive_by = ""
-        if not leave_at:
-            arrive_by = _ask("Arrive by (blank = depart now): ")
+        if choice == "2":
+            arrive_by = _ask("Arrive by (e.g. 8:30 or tomorrow 7:30): ")
+        else:
+            leave_at = _ask("Leave at (blank = now, e.g. 8:00 or tomorrow 7:30): ")
         print()
         try:
             data = service.plan_trip_data(
