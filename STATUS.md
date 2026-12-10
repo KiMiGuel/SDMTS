@@ -1,7 +1,7 @@
 # STATUS
 
 Project: SDMTS / mts-oba-mcp
-Version: 1.1.0
+Version: 1.5.0
 
 ## Current state
 - Python MCP server + CLI in `python/` (MCP SDK v2, `mcp>=2`), npm thin launcher in `bin/`.
