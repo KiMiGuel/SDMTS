@@ -23,8 +23,9 @@ _NO_ROUTE = "No route found. Try widening the walk radius or another time."
 _FRAME_DELAY = 0.12
 _MAX_FRAMES = 80  # ~10s at 0.12s per frame
 
-# Bright tiered accents as (truecolor rgb, 256-color index, 16-color code).
-# Each role gets its own hue so panels are instant to tell apart at a glance.
+_MAX_FRAMES = 80  # ~10s at 0.12s per frame
+
+# Accents per panel role as (truecolor rgb, 256-color index, 16-color code).
 _ACCENTS = {
     "header": ((29, 220, 114), 42, "92"),   # #1DDC72 green
     "route": ((0, 229, 255), 51, "96"),     # bright cyan
@@ -34,8 +35,7 @@ _ACCENTS = {
     "warning": ((255, 215, 0), 226, "93"),  # gold
 }
 
-# Emoji markers per role so every panel kind is instant to spot without reading
-# the text. Emojis are dropped in ascii_only / non-UTF-8 mode.
+# Emoji markers per role; dropped in ascii_only / non-UTF-8 mode.
 _EMOJIS = {
     "header": "🗺️",
     "route": "🚌",

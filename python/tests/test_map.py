@@ -1,4 +1,5 @@
 from datetime import date
+from itertools import pairwise
 from pathlib import Path
 
 from mts_mcp import router
@@ -97,7 +98,7 @@ def test_route_cells_cover_every_painted_cell_in_path_order():
     # Overlapping stops/backtracking segments are not dropped.
     assert set(cells) == painted
     # No cell is repeated back-to-back.
-    assert all(a != b for a, b in zip(cells, cells[1:]))
+    assert all(a != b for a, b in pairwise(cells))
     # _display_cells infers the trimmed-row offset from the topmost cell, so it
     # must be the topmost painted row.
     assert min(r for r, _ in cells) == min(r for r, _ in painted)

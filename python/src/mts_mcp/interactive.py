@@ -20,9 +20,8 @@ _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 _BANNER_STEP = 0.04  # seconds per revealed logo line (11 lines -> 0.44s)
 
 # Plain-text fallback (NO_COLOR / non-TTY / TERM=dumb): same 27x11 footprint
-# as the previous logo. The colored rendering samples INDP_LOGO_CLEAN.png
-# (green #1DDC72 border and dot, white #FEFEFE glyph, background #030B13)
-# onto a 27x22 pixel grid, drawn as half-block rows.
+# as the previous logo. Colored rendering samples INDP_LOGO_CLEAN.png onto a
+# 27x22 pixel grid drawn as half-block rows.
 LOGO = r"""  .---------------------.  
  /                   **  \ 
 |        ###              |
@@ -73,7 +72,6 @@ GREEN = "32"
 BOLD = "1"
 DIM = "2"
 
-# Poppy accent codes used for prompts and status lines.
 PINK = "38;5;213"   # hot magenta
 CYAN = "38;5;51"    # bright cyan
 YELLOW = "38;5;226" # gold

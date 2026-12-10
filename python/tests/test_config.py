@@ -65,7 +65,7 @@ def _config_probe(tmp_path, extra_env):
         "print(config.OBA_BASE_URL)\n"
     )
     result = subprocess.run(
-        [sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=60
+        [sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=60, check=False
     )
     assert result.returncode == 0, result.stderr
     return result.stdout.splitlines()

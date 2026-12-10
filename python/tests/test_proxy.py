@@ -6,7 +6,6 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
-
 from mts_mcp import proxy
 
 FAKE_SERVER_KEY = "fake-server-key"
@@ -14,7 +13,7 @@ FAKE_PROXY_TOKEN = "fake-proxy-token"
 
 
 class _UpstreamHandler(BaseHTTPRequestHandler):
-    def do_GET(self):  # noqa: N802 - stdlib naming
+    def do_GET(self):
         self.server.seen.append(self.path)
         if self.path.startswith("/api/boom"):
             body = f"upstream exploded for {self.path}".encode()

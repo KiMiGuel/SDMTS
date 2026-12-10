@@ -94,18 +94,18 @@ def _allowed_path(raw_path: str) -> str | None:
 
 
 class ProxyHandler(BaseHTTPRequestHandler):
-    server: "ProxyServer"
+    server: ProxyServer
     server_version = "mts-oba-proxy/0.1"
     sys_version = ""
 
-    def log_message(self, format, *args):  # noqa: A002 - stdlib signature
+    def log_message(self, format, *args):
         """Silence the default stderr log; do_GET writes one line per request."""
 
-    def do_GET(self):  # noqa: N802 - stdlib naming
+    def do_GET(self):
         started = time.monotonic()
         try:
             status = self._handle_get()
-        except Exception:  # defensive: never leak a traceback carrying the key
+        except Exception:  # noqa: BLE001  # defensive: never leak a traceback carrying the key
             status = 500
             try:
                 self._send_json(500, {"error": "internal proxy error"})
