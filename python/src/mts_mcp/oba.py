@@ -20,9 +20,17 @@ def configured() -> bool:
     return bool(config.PROXY_URL) or bool(config.OBA_BASE_URL and config.OBA_API_KEY)
 
 
+def _proxy_base() -> bool:
+    """True when the resolved OneBusAway base URL is the key proxy."""
+    return bool(
+        config.PROXY_URL
+        and config.OBA_BASE_URL.rstrip("/") == config.PROXY_URL.rstrip("/")
+    )
+
+
 def _get(method: str, key: str | None = None, **params):
     headers = {"User-Agent": config.USER_AGENT}
-    if config.PROXY_URL and key is None:
+    if key is None and _proxy_base():
         # The proxy holds the MTS key; never send one from the client.
         base = config.PROXY_URL
         if config.PROXY_TOKEN:
@@ -44,6 +52,8 @@ def _get(method: str, key: str | None = None, **params):
 
 def check_key(key: str) -> tuple[bool, str]:
     """Validate a candidate API key against the live OneBusAway server."""
+    if _proxy_base():
+        return False, "the key is managed by the proxy; nothing to validate on this client"
     try:
         _get("config", key=key)
     except OBAError as exc:

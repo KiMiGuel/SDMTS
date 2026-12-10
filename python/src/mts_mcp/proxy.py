@@ -36,6 +36,13 @@ USER_AGENT = "mts-oba-proxy/0.1"
 # key=... query values, in URLs or log lines. \b keeps "monkey=" untouched.
 _KEY_VALUE = re.compile(r"(?i)(\bkey=)[^&\s\"'#]+")
 
+# A path is forwarded only after full decoding, and only if it is plain ASCII
+# path text. Encoded slashes are rejected: they can change segmentation at the
+# upstream server.
+_ENCODED_SLASH = re.compile(r"%2f", re.IGNORECASE)
+_SAFE_PATH = re.compile(r"^/api/[A-Za-z0-9._~/-]*$")
+_MAX_DECODE_DEPTH = 5
+
 
 def redact(text: str) -> str:
     """Mask OneBusAway ``key=...`` values in a URL or log line."""
@@ -66,14 +73,24 @@ class RateLimiter:
 
 
 def _allowed_path(raw_path: str) -> str | None:
-    """Return the path to forward, or None when it is not a safe /api/ path."""
+    """Return the fully decoded path to forward, or None when it is unsafe.
+
+    Decoding repeats until stable (depth-capped) so double-encoded escapes
+    cannot pass the check and then be normalized by the upstream server.
+    Encoded slashes are rejected outright, and the decoded form must be a
+    plain ``/api/...`` path with no ``..`` segments.
+    """
     path = urllib.parse.urlsplit(raw_path).path
-    if not path.startswith("/api/"):
-        return None
-    segments = urllib.parse.unquote(path).split("/")
-    if ".." in segments:
-        return None
-    return path
+    for _ in range(_MAX_DECODE_DEPTH):
+        if _ENCODED_SLASH.search(path):
+            return None
+        decoded = urllib.parse.unquote(path)
+        if decoded == path:
+            if not _SAFE_PATH.match(decoded) or ".." in decoded.split("/"):
+                return None
+            return decoded
+        path = decoded
+    return None
 
 
 class ProxyHandler(BaseHTTPRequestHandler):
@@ -186,7 +203,7 @@ class ProxyServer(ThreadingHTTPServer):
         return f"{self.upstream}{path}?{urllib.parse.urlencode(pairs)}"
 
 
-def main(argv: list[str] | None = None) -> int:
+def main() -> int:
     key = os.environ.get("MTS_OBA_KEY", "").strip()
     if not key:
         print(

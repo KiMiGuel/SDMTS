@@ -180,9 +180,24 @@ def test_path_traversal_is_404_and_not_forwarded(make_proxy, upstream):
     assert upstream.seen == []
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/%2e%2e/admin",
+        "/api/%252e%252e/admin",
+        "/api/where%2fadmin",
+        "/api/where%252fadmin",
+    ],
+)
+def test_encoded_traversal_and_slashes_are_404(make_proxy, upstream, path):
+    status, _, _ = _request(make_proxy() + path)
+    assert status == 404
+    assert upstream.seen == []
+
+
 def test_main_requires_key(monkeypatch, capsys):
     monkeypatch.delenv("MTS_OBA_KEY", raising=False)
-    assert proxy.main([]) == 2
+    assert proxy.main() == 2
     assert "MTS_OBA_KEY" in capsys.readouterr().err
 
 

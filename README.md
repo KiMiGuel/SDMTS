@@ -94,6 +94,8 @@ The proxy forwards `/api/...` requests to `https://realtime.sdmts.com/api`
 the key or the keyed URL. The key exists only in the proxy's environment; the
 public package ships no key. Set `MTS_PROXY_TOKEN` whenever the proxy is
 reachable by others, and put TLS in front of it if it is exposed to the internet.
+Requests are rate-limited per client IP before token validation, so rejected
+requests also count toward the limit.
 
 ### OpenCode
 
