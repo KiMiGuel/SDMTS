@@ -282,7 +282,7 @@ def test_run_with_proxy_skips_key_setup(monkeypatch, capsys):
 
     out = capsys.readouterr().out
     assert "proxy" in out.lower()
-    assert prompts == ["From: "]
+    assert "📍 From:" in prompts[0]
     assert not any("Set up your MTS API key" in p for p in prompts)
 
 
@@ -338,7 +338,7 @@ def test_run_uses_structured_planner_and_views(monkeypatch, capsys):
     assert seen["animate"][2]["enabled"] is True
     assert seen["animate"][2]["ascii_only"] is False
     # The quit hint moved out of the From prompt into its own dim line.
-    assert prompts[0] == "From: "
+    assert "📍 From:" in prompts[0]
     assert "From (or q to quit)" not in "".join(prompts)
     assert "q: quit | Ctrl+C: exit" in out
     # Header panel, then the route animation, then the option panels.
@@ -389,8 +389,8 @@ def test_run_choice_one_asks_leave_at(monkeypatch):
         monkeypatch, ["From A", "To B", "1", "08:00", "n", "n"]
     )
     assert plan == (("From A", "To B", "08:00", ""), {"sketch": True})
-    assert "Choice [1]: " in prompts
-    assert "Leave at (blank = now, e.g. 8:00 or tomorrow 7:30): " in prompts
+    assert any("Choice" in p for p in prompts)
+    assert any("Leave at" in p for p in prompts)
     assert not any(p.startswith("Arrive by") for p in prompts)
 
 
@@ -399,7 +399,7 @@ def test_run_choice_blank_defaults_to_leave_at(monkeypatch):
         monkeypatch, ["From A", "To B", "", "", "n", "n"]
     )
     assert plan == (("From A", "To B", "now", ""), {"sketch": True})
-    assert "Leave at (blank = now, e.g. 8:00 or tomorrow 7:30): " in prompts
+    assert any("Leave at" in p for p in prompts)
 
 
 def test_run_unrecognized_choice_falls_back_to_leave_at(monkeypatch):
@@ -415,7 +415,7 @@ def test_run_choice_two_asks_arrive_by(monkeypatch):
         monkeypatch, ["From A", "To B", "2", "8:30", "n", "n"]
     )
     assert plan == (("From A", "To B", "now", "8:30"), {"sketch": True})
-    assert "Arrive by (e.g. 8:30 or tomorrow 7:30): " in prompts
+    assert any("Arrive by" in p for p in prompts)
     assert not any(p.startswith("Leave at") for p in prompts)
 
 

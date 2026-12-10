@@ -60,21 +60,21 @@ def test_accent_tiers_truecolor_256_and_16(monkeypatch):
     monkeypatch.setenv("TERM", "xterm-256color")
     assert tui.accent("header") == "38;2;29;220;114"
     assert tui.accent("route") == "38;2;0;229;255"
-    assert tui.accent("option") == "38;2;198;208;224"
+    assert tui.accent("option") == "38;2;255;120;120"
     monkeypatch.delenv("COLORTERM")
     assert tui.accent("header") == "38;5;42"
     assert tui.accent("route") == "38;5;51"
     monkeypatch.setenv("TERM", "xterm")
     assert tui.accent("header") == "92"
     assert tui.accent("route") == "96"
-    assert tui.accent("option") == "97"
+    assert tui.accent("option") == "91"
 
 
 def test_trip_panels_color_roles_header_green_options_neutral(monkeypatch):
     monkeypatch.setenv("COLORTERM", "truecolor")
     panels = tui.trip_panels(_stub_data([_stub_itinerary()]), 60, color=True)
     assert panels[0].splitlines()[0].startswith("\033[38;2;29;220;114m")
-    assert panels[1].splitlines()[0].startswith("\033[38;2;198;208;224m")
+    assert panels[1].splitlines()[0].startswith("\033[38;2;255;120;120m")
     # No color requested: no escape sequences anywhere.
     plain = "\n".join(tui.trip_panels(_stub_data([_stub_itinerary()]), 60))
     assert "\033[" not in plain
@@ -113,7 +113,7 @@ def test_panel_default_width_is_72():
 
 def test_trip_panels_align_time_and_route_columns():
     out = "\n".join(tui.trip_panels(_stub_data([_stub_itinerary()]), 60))
-    assert "FROM A -> TO B" in out
+    assert "FROM A → TO B" in out
     assert "Route 905" in out
     assert re.search(r"\d{1,2}:\d{2} (?:AM|PM) {2,}Route 905", out), out
     assert all(len(line) == 60 for line in out.splitlines())
@@ -128,7 +128,7 @@ def test_trip_panels_no_itineraries_shows_single_header_panel():
     panels = tui.trip_panels(_stub_data([]), 60)
     assert len(panels) == 1
     assert "No route found" in panels[0]
-    assert "FROM A -> TO B" in panels[0]
+    assert "FROM A → TO B" in panels[0]
 
 
 def test_animate_route_places_marker_and_redraws():

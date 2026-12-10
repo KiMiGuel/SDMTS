@@ -1,4 +1,9 @@
-"""Interactive terminal wizard for planning MTS trips."""
+"""Interactive terminal wizard for planning MTS trips.
+
+The interface is intentionally loud and friendly: colored box panels, emoji
+markers on every input, and a plain-text fallback that keeps the same shape
+for ``NO_COLOR`` / non-TTY / ``TERM=dumb`` / non-UTF-8 stdout.
+"""
 from __future__ import annotations
 
 import getpass
@@ -63,10 +68,16 @@ TITLE = "Route Planner by KiMiGuEL"
 COMPANY = "INDEPENTEST LLC"
 WEBSITE = "https://www.indepentest.pro"
 
-RED = "38;5;160"  # MTS red
+RED = "38;5;160"   # MTS red - errors
 GREEN = "32"
 BOLD = "1"
 DIM = "2"
+
+# Poppy accent codes used for prompts and status lines.
+PINK = "38;5;213"   # hot magenta
+CYAN = "38;5;51"    # bright cyan
+YELLOW = "38;5;226" # gold
+MAGENTA = "38;5;201" # orchid
 
 
 def _color_enabled(stream=None) -> bool:
@@ -204,18 +215,18 @@ def _ask_secret(prompt: str) -> str:
 
 def setup_oba_key(ask=_ask, ask_secret=_ask_secret) -> bool:
     """Ask for the MTS OneBusAway key, validate it, and save it to the config file."""
-    print("MTS OneBusAway API key (input is hidden):")
+    print(f"{_c('🔑', MAGENTA)} MTS OneBusAway API key (input is hidden):")
     for _attempt in range(3):
-        key = ask_secret("API key: ").strip()
+        key = ask_secret(f"{_c('API key:', CYAN)} ").strip()
         if not key:
             return False
         ok, msg = oba.check_key(key)
         if ok:
             config.OBA_API_KEY = key
             config.update_config(oba_api_key=key)
-            print(f"Real-time enabled. Saved to {config.CONFIG_PATH}")
+            print(f"{_c('✅', GREEN)} Real-time enabled. Saved to {config.CONFIG_PATH}")
             return True
-        print(f"Key not accepted: {msg}")
+        print(f"{_c('❌', RED)} Key not accepted: {msg}")
         if ask("Try again? [Y/n] ").lower() not in ("", "y", "yes"):
             return False
     return False
@@ -224,7 +235,7 @@ def setup_oba_key(ask=_ask, ask_secret=_ask_secret) -> bool:
 def open_mapscii() -> int:
     """Launch the interactive mapscii terminal map (installs via npx on first run)."""
     if not shutil.which("npx"):
-        print("npx not found - install Node.js to use mapscii.", file=sys.stderr)
+        print(f"{_c('⚠️', YELLOW)} npx not found - install Node.js to use mapscii.", file=sys.stderr)
         return 1
     return subprocess.call(["npx", "--yes", "mapscii"])
 
@@ -233,44 +244,44 @@ def run() -> int:
     animate_banner(enabled=_animation_enabled())
     print()
     if oba.configured():
-        print(f"San Diego MTS, walking directions, {_c('real-time arrivals on', GREEN)}.")
+        print(f"🚌 San Diego MTS, walking directions, {_c('real-time arrivals on', GREEN)}.")
     else:
-        print(_c("San Diego MTS, walking directions, schedules only.", DIM))
+        print(_c("📴 San Diego MTS, walking directions, schedules only.", DIM))
     print()
     if config.PROXY_URL:
-        print(_c(f"Real-time runs through the proxy at {config.PROXY_URL}.", DIM))
+        print(_c(f"🔌 Real-time runs through the proxy at {config.PROXY_URL}.", DIM))
         print()
     elif not oba.configured() and _ask(
-        "Set up your MTS API key now? [Y/n] "
+        f"{_c('Set up your MTS API key now?', CYAN)} [Y/n] "
     ).lower() in ("", "y", "yes"):
         setup_oba_key()
         print()
     print(_c("q: quit | Ctrl+C: exit", DIM))
     while True:
-        origin = _ask("From: ")
+        origin = _ask(f"{_c('📍 From:', CYAN)} ")
         if not origin or origin.lower() in ("q", "quit", "exit"):
             return 0
-        destination = _ask("To: ")
+        destination = _ask(f"{_c('🎯 To:', MAGENTA)} ")
         if not destination:
-            print(_c("Trip cancelled.", DIM))
+            print(_c("🚫 Trip cancelled.", DIM))
             continue
-        print("When are you travelling?")
-        print("  1) Leave at a time (default)")
-        print("  2) Arrive by a time")
-        choice = _ask("Choice [1]: ")
+        print(f"{_c('🕐 When are you travelling?', CYAN)}")
+        print(f"  {_c('1)', CYAN)} Leave at a time (default)")
+        print(f"  {_c('2)', MAGENTA)} Arrive by a time")
+        choice = _ask(f"{_c('Choice [1]:', CYAN)} ")
         leave_at = ""
         arrive_by = ""
         if choice == "2":
-            arrive_by = _ask("Arrive by (e.g. 8:30 or tomorrow 7:30): ")
+            arrive_by = _ask(f"{_c('🏁 Arrive by (e.g. 8:30 or tomorrow 7:30):', MAGENTA)} ")
         else:
-            leave_at = _ask("Leave at (blank = now, e.g. 8:00 or tomorrow 7:30): ")
+            leave_at = _ask(f"{_c('🕘 Leave at (blank = now, e.g. 8:00 or tomorrow 7:30):', CYAN)} ")
         print()
         try:
             data = service.plan_trip_data(
                 origin, destination, leave_at or "now", arrive_by, sketch=True
             )
         except ValueError as exc:
-            print(_c(f"error: {exc}", RED))
+            print(_c(f"💥 error: {exc}", RED))
         else:
             width = _panel_width()
             color = _color_enabled()
@@ -292,7 +303,7 @@ def run() -> int:
                 print(result_panel)
             print(_c("q: quit at From   y: open map   Enter: plan another", DIM))
         print()
-        if _ask("Open the map in your terminal? [y/N] ").lower() in ("y", "yes"):
+        if _ask(_c("🗺️  Open the map in your terminal? [y/N] ", CYAN)).lower() in ("y", "yes"):
             open_mapscii()
-        if _ask("Plan another trip? [Y/n] ").lower() in ("n", "no"):
+        if _ask(_c("🔄 Plan another trip? [Y/n] ", CYAN)).lower() in ("n", "no"):
             return 0

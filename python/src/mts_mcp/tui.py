@@ -1,8 +1,11 @@
 """Boxed panels for the interactive trip wizard (stdlib only).
 
+Panels are poppy and colorful: rounded box glyphs, bright tiered accent colors
+per panel role, and optional emoji markers on titles.
+
 Fallbacks are explicit: ``ascii_only`` swaps box glyphs for ``+---+|`` and
-uses ASCII truncation; color is only emitted by :func:`panel` when a color
-code is supplied and ASCII mode is off.
+drops emoji/color; color is only emitted when a color code is supplied,
+stdout is a TTY, UTF-8 is available, and ``NO_COLOR`` is not set.
 """
 from __future__ import annotations
 
@@ -20,11 +23,26 @@ _NO_ROUTE = "No route found. Try widening the walk radius or another time."
 _FRAME_DELAY = 0.12
 _MAX_FRAMES = 80  # ~10s at 0.12s per frame
 
-# Bright accents as (truecolor rgb, 256-color index, 16-color code).
+# Bright tiered accents as (truecolor rgb, 256-color index, 16-color code).
+# Each role gets its own hue so panels are instant to tell apart at a glance.
 _ACCENTS = {
-    "header": ((29, 220, 114), 42, "92"),   # #1DDC72 green family
+    "header": ((29, 220, 114), 42, "92"),   # #1DDC72 green
     "route": ((0, 229, 255), 51, "96"),     # bright cyan
-    "option": ((198, 208, 224), 252, "97"), # brighter neutral
+    "option": ((255, 120, 120), 210, "91"), # warm salmon-pink
+    "event": ((255, 105, 180), 213, "91"),  # hot magenta
+    "success": ((50, 205, 50), 40, "92"),   # lime green
+    "warning": ((255, 215, 0), 226, "93"),  # gold
+}
+
+# Emoji markers per role so every panel kind is instant to spot without reading
+# the text. Emojis are dropped in ascii_only / non-UTF-8 mode.
+_EMOJIS = {
+    "header": "🗺️",
+    "route": "🚌",
+    "option": "✨",
+    "event": "📢",
+    "success": "✅",
+    "warning": "⚠️",
 }
 
 
@@ -61,8 +79,13 @@ def panel(
     *,
     border_color: str = "",
     ascii_only: bool = False,
+    emoji: str = "",
 ) -> str:
-    """Render a bordered panel whose rows are exactly `width` columns wide."""
+    """Render a bordered panel whose rows are exactly `width` columns wide.
+
+    ``emoji`` is prepended to the title when color is on (it is not a width-safe
+    glyph, so it is skipped in ascii_only / non-UTF-8 mode).
+    """
     inner = width - 2
     text_width = max(0, inner - 2)
     ellipsis = "..." if ascii_only else "…"
@@ -76,10 +99,11 @@ def panel(
         horizontal = "─"
         divider = "├" + horizontal * inner + "┤"
 
-    title_text = _truncate(title.upper(), text_width, ellipsis).ljust(text_width)
+    title_text = _truncate(title.upper(), text_width, ellipsis)
+    if emoji and not ascii_only:
+        title_text = f"{emoji} {title_text}"
+    title_text = title_text.ljust(text_width)
     if border_color and not ascii_only:
-        # No inner reset: the border-color wrap's reset also ends the bold, so
-        # the title row's trailing border glyph stays inside the color span.
         title_text = f"\033[1m{title_text}"
     rows = [
         top_left + horizontal * inner + top_right,
@@ -126,24 +150,28 @@ def trip_panels(
 ) -> list[str]:
     """Return the From/To header panel followed by one panel per option.
 
-    With ``color`` the header uses the green accent and options the neutral
-    accent; an explicit ``border_color`` still overrides both.
+    With ``color`` the header uses the green accent and options cycle through
+    the salmon/magenta/cyan accents so each option panel has its own mood.
+    An explicit ``border_color`` still overrides both.
     """
     header_color = border_color or (accent("header") if color else "")
-    option_color = border_color or (accent("option") if color else "")
     header_lines = [data.header]
     if not data.itineraries:
         header_lines.append(_NO_ROUTE)
     panels = [
         panel(
-            f"{data.origin.label} -> {data.destination.label}",
+            f"{data.origin.label} → {data.destination.label}",
             header_lines,
             width,
             border_color=header_color,
             ascii_only=ascii_only,
+            emoji="🗺️",
         )
     ]
+    roles = ["option", "event", "success", "warning"]
     for number, it in enumerate(data.itineraries, 1):
+        role = roles[(number - 1) % len(roles)]
+        option_color = border_color or (accent(role) if color else "")
         panels.append(
             panel(
                 f"Option {number}",
@@ -151,6 +179,7 @@ def trip_panels(
                 width,
                 border_color=option_color,
                 ascii_only=ascii_only,
+                emoji="🚌",
             )
         )
     return panels
@@ -215,12 +244,10 @@ def _route_frame(
         rows[row] = line[:col] + marker + line[col + 1 :]
     rows.append(f"marker {index}/{count}")
     text = panel(
-        "Route", rows, width, border_color=border_color, ascii_only=ascii_only
+        "Route", rows, width, border_color=border_color, ascii_only=ascii_only, emoji="🚌"
     )
     raw_rows = text.splitlines()
     clean = [_ANSI.sub("", row) for row in raw_rows]
-    # panel pads to `width` display columns; re-pad defensively after color so
-    # redraw row counts and widths are measured on display columns only.
     rows = [row + " " * max(0, width - len(c)) for row, c in zip(raw_rows, clean)]
     return "\n".join(rows), len(rows)
 
