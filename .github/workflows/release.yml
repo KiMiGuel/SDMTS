@@ -45,9 +45,6 @@ jobs:
   pypi:
     needs: [verify-version, test]
     runs-on: ubuntu-latest
-    environment: pypi
-    permissions:
-      id-token: write # PyPI trusted publishing (OIDC)
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -58,6 +55,7 @@ jobs:
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: python/dist
+          password: ${{ secrets.PYPI_API_TOKEN }}
 
   npm:
     needs: [verify-version, test]
