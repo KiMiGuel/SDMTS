@@ -62,7 +62,7 @@ class RateLimiter:
             return True
         minute = int((time.time() if now is None else now) // 60)
         with self._lock:
-            start, count = self._windows.get(client, (minute, 0))
+            start, count = self._windows.setdefault(client, (minute, 0))
             if start != minute:
                 start, count = minute, 0
             count += 1

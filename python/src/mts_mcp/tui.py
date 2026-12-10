@@ -23,8 +23,6 @@ _NO_ROUTE = "No route found. Try widening the walk radius or another time."
 _FRAME_DELAY = 0.12
 _MAX_FRAMES = 80  # ~10s at 0.12s per frame
 
-_MAX_FRAMES = 80  # ~10s at 0.12s per frame
-
 # Accents per panel role as (truecolor rgb, 256-color index, 16-color code).
 _ACCENTS = {
     "header": ((29, 220, 114), 42, "92"),   # #1DDC72 green
@@ -33,16 +31,6 @@ _ACCENTS = {
     "event": ((255, 105, 180), 213, "91"),  # hot magenta
     "success": ((50, 205, 50), 40, "92"),   # lime green
     "warning": ((255, 215, 0), 226, "93"),  # gold
-}
-
-# Emoji markers per role; dropped in ascii_only / non-UTF-8 mode.
-_EMOJIS = {
-    "header": "🗺️",
-    "route": "🚌",
-    "option": "✨",
-    "event": "📢",
-    "success": "✅",
-    "warning": "⚠️",
 }
 
 
@@ -67,11 +55,6 @@ def _truncate(line: str, width: int, ellipsis: str) -> str:
     return clean[: width - len(ellipsis)] + ellipsis
 
 
-def fit(line: str, width: int) -> str:
-    """Trim `line` to `width` display chars with a trailing ellipsis."""
-    return _truncate(line, width, "…")
-
-
 def panel(
     title: str,
     lines: list[str],
@@ -90,14 +73,16 @@ def panel(
     text_width = max(0, inner - 2)
     ellipsis = "..." if ascii_only else "…"
     if ascii_only:
-        top_left = top_right = bottom_left = bottom_right = "+"
+        tl = tr = bl = br = "+"
         side = "|"
         horizontal = "-"
-        divider = "+" + horizontal * inner + "+"
+        mid_left = mid_right = "+"
     else:
-        top_left, top_right, bottom_left, bottom_right, side = "╭", "╮", "╰", "╯", "│"
-        horizontal = "─"
-        divider = "├" + horizontal * inner + "┤"
+        tl, tr, bl, br, side, horizontal = "╭", "╮", "╰", "╯", "│", "─"
+        mid_left, mid_right = "├", "┤"
+    top = tl + horizontal * inner + tr
+    divider = mid_left + horizontal * inner + mid_right
+    bottom = bl + horizontal * inner + br
 
     title_text = _truncate(title.upper(), text_width, ellipsis)
     if emoji and not ascii_only:
@@ -105,14 +90,10 @@ def panel(
     title_text = title_text.ljust(text_width)
     if border_color and not ascii_only:
         title_text = f"\033[1m{title_text}"
-    rows = [
-        top_left + horizontal * inner + top_right,
-        side + " " + title_text + " " + side,
-        divider,
-    ]
+    rows = [top, side + " " + title_text + " " + side, divider]
     for line in lines:
         rows.append(side + " " + _truncate(line, text_width, ellipsis).ljust(text_width) + " " + side)
-    rows.append(bottom_left + horizontal * inner + bottom_right)
+    rows.append(bottom)
 
     if border_color and not ascii_only:
         for index in (0, 1, 2, len(rows) - 1):

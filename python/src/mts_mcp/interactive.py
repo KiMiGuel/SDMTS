@@ -230,6 +230,17 @@ def setup_oba_key(ask=_ask, ask_secret=_ask_secret) -> bool:
     return False
 
 
+def _ask_timing() -> tuple[str, str]:
+    """Ask whether to leave at or arrive by. Returns (leave_at, arrive_by)."""
+    print(f"{_c('🕐 When are you travelling?', CYAN)}")
+    print(f"  {_c('1)', CYAN)} Leave at a time (default)")
+    print(f"  {_c('2)', MAGENTA)} Arrive by a time")
+    choice = _ask(f"{_c('Choice [1]:', CYAN)} ")
+    if choice == "2":
+        return "", _ask(f"{_c('🏁 Arrive by (e.g. 8:30 or tomorrow 7:30):', MAGENTA)} ")
+    return _ask(f"{_c('🕘 Leave at (blank = now, e.g. 8:00 or tomorrow 7:30):', CYAN)} "), ""
+
+
 def open_mapscii() -> int:
     """Launch the interactive mapscii terminal map (installs via npx on first run)."""
     if not shutil.which("npx"):
@@ -263,16 +274,7 @@ def run() -> int:
         if not destination:
             print(_c("🚫 Trip cancelled.", DIM))
             continue
-        print(f"{_c('🕐 When are you travelling?', CYAN)}")
-        print(f"  {_c('1)', CYAN)} Leave at a time (default)")
-        print(f"  {_c('2)', MAGENTA)} Arrive by a time")
-        choice = _ask(f"{_c('Choice [1]:', CYAN)} ")
-        leave_at = ""
-        arrive_by = ""
-        if choice == "2":
-            arrive_by = _ask(f"{_c('🏁 Arrive by (e.g. 8:30 or tomorrow 7:30):', MAGENTA)} ")
-        else:
-            leave_at = _ask(f"{_c('🕘 Leave at (blank = now, e.g. 8:00 or tomorrow 7:30):', CYAN)} ")
+        leave_at, arrive_by = _ask_timing()
         print()
         try:
             data = service.plan_trip_data(

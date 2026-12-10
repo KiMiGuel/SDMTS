@@ -87,9 +87,9 @@ def test_panel_truncates_long_line_to_width():
 
 
 def test_fit_truncates_with_ellipsis_and_drops_ansi():
-    assert tui.fit("x" * 10, 5) == "xxxx…"
-    assert tui.fit("abc", 3) == "abc"
-    assert tui.fit("\033[31mred\033[0m", 10) == "red"
+    assert tui._truncate("x" * 10, 5, "…") == "xxxx…"
+    assert tui._truncate("abc", 3, "…") == "abc"
+    assert tui._truncate("\033[31mred\033[0m", 10, "…") == "red"
 
 
 def test_panel_colors_only_the_frame_rows():
