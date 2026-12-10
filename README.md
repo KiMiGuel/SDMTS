@@ -30,16 +30,6 @@ SQLite under `~/.cache/mts-oba-mcp/`. Set `MTS_MCP_DATA` to change that director
 
 Or use uv: `uv venv && uv pip install -e .`
 
-## Quickstart (npm)
-
-```sh
-npx -y mts-oba-mcp
-npx mts-oba-mcp plan "Otay Mesa Transit Center" "Iris Avenue Transit Center" --time 08:00
-```
-
-It looks for `mts-mcp` on PATH, then a Python install of `mts_mcp`, then `uvx`.
-Requires Node 18+ and Python 3.10+.
-
 ## Configuration
 
 `mts-mcp config` saves your MTS API key in `~/.config/mts-oba-mcp/config.json`
