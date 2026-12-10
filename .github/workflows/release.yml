@@ -1,0 +1,77 @@
+name: Release
+
+# Publishes mts-mcp to PyPI and mts-oba-mcp to npm when a v* tag is pushed.
+# Versions in pyproject.toml, __init__.py and package.json must match the tag.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag matches every version field
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          py=$(grep -m1 '^version' python/pyproject.toml | cut -d'"' -f2)
+          init=$(grep -m1 '__version__' python/src/mts_mcp/__init__.py | cut -d'"' -f2)
+          npm=$(python -c "import json; print(json.load(open('package.json'))['version'])")
+          echo "tag=$tag pyproject=$py init=$init npm=$npm"
+          if [ "$tag" != "$py" ] || [ "$tag" != "$init" ] || [ "$tag" != "$npm" ]; then
+            echo "::error::Version mismatch: tag v$tag vs pyproject $py / __init__ $init / package.json $npm"
+            exit 1
+          fi
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e python
+          pip install pytest
+      - name: Test
+        run: pytest python/tests -q
+
+  pypi:
+    needs: [verify-version, test]
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write # PyPI trusted publishing (OIDC)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Build wheel and sdist
+        working-directory: python
+        run: uv build --out-dir dist
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: python/dist
+
+  npm:
+    needs: [verify-version, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          registry-url: https://registry.npmjs.org
+      - name: Publish to npm
+        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
