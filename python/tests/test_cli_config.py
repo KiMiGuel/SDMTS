@@ -63,3 +63,21 @@ def test_config_command_set_flow_calls_setup(tmp_path, monkeypatch):
 
     assert rc == 0
     assert calls
+
+
+def test_config_command_shows_proxy_and_masks_token(tmp_path, monkeypatch, capsys):
+    p = tmp_path / "config.json"
+    monkeypatch.setattr(config, "CONFIG_PATH", p)
+    monkeypatch.setattr(config, "PROXY_URL", "http://proxy.test:8080")
+    monkeypatch.setattr(config, "PROXY_TOKEN", "abcd1234efgh")
+    monkeypatch.setattr(config, "OBA_API_KEY", "")
+
+    rc = cli.config_command(_args(), ask=lambda _p: "n")
+
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "Proxy:" in out
+    assert "http://proxy.test:8080" in out
+    assert "abcd…efgh" in out
+    assert "abcd1234efgh" not in out
+    assert "proxy" in out.lower() and "managed" in out.lower()

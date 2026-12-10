@@ -27,6 +27,10 @@ def config_command(args, ask=None, ask_secret=None) -> int:
 
     print(f"Config file: {config.CONFIG_PATH}")
     print(f"Base URL:    {config.OBA_BASE_URL}")
+    print(f"Proxy:       {config.PROXY_URL or '(not set)'}")
+    if config.PROXY_URL:
+        print(f"Proxy token: {config.mask_secret(config.PROXY_TOKEN)}")
+        print("note: real-time runs through the proxy; the MTS API key is managed there.")
     print(f"API key:     {config.mask_secret(config.OBA_API_KEY)}")
     if os.environ.get("OBA_API_KEY"):
         print("note: OBA_API_KEY is set in the environment and takes precedence over the saved key.")

@@ -11,6 +11,7 @@ dependencies = [
 
 [project.scripts]
 mts-mcp = "mts_mcp.cli:main"
+mts-mcp-proxy = "mts_mcp.proxy:main"
 
 [build-system]
 requires = ["hatchling"]

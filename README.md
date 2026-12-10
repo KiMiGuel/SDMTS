@@ -64,6 +64,36 @@ Environment variables take precedence over the saved file:
 | `MTS_GTFS_URL` | Override the GTFS feed URL |
 | `OBA_BASE_URL` | OneBusAway server base URL (default `https://realtime.sdmts.com/api`) |
 | `OBA_API_KEY` | OneBusAway application key from MTS |
+| `MTS_PROXY_URL` | OneBusAway key proxy base URL (takes over as base URL when set) |
+| `MTS_PROXY_TOKEN` | Shared secret sent to the proxy as `X-Proxy-Token` |
+
+### Public deployment / API key proxy
+
+The public package ships no MTS API key. To serve real-time data publicly, run
+the bundled stdlib-only proxy where the key lives, and point clients at it.
+
+On the proxy host:
+
+```sh
+MTS_OBA_KEY=your-mts-key mts-mcp-proxy
+# optional tuning:
+# MTS_PROXY_HOST=0.0.0.0 MTS_PROXY_PORT=8080 MTS_PROXY_RATE_LIMIT=120
+# optional shared secret: MTS_PROXY_TOKEN=...
+```
+
+On each client:
+
+```sh
+MTS_PROXY_URL=http://proxy.example:8080 mts-mcp
+# only if the proxy sets MTS_PROXY_TOKEN:
+MTS_PROXY_TOKEN=...
+```
+
+The proxy forwards `/api/...` requests to `https://realtime.sdmts.com/api`
+(override with `MTS_OBA_UPSTREAM`), injects the key server-side, and never logs
+the key or the keyed URL. The key exists only in the proxy's environment; the
+public package ships no key. Set `MTS_PROXY_TOKEN` whenever the proxy is
+reachable by others, and put TLS in front of it if it is exposed to the internet.
 
 ### OpenCode
 

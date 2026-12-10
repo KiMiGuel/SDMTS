@@ -1,4 +1,7 @@
+import os
 import stat
+import subprocess
+import sys
 
 from mts_mcp import config
 
@@ -46,3 +49,36 @@ def test_mask_secret():
     masked = config.mask_secret("abcd1234efgh")
     assert masked == "abcd…efgh"
     assert "1234" not in masked
+
+
+def _config_probe(tmp_path, extra_env):
+    """Import config in a clean subprocess and report proxy/base resolution."""
+    env = os.environ.copy()
+    for name in ("MTS_PROXY_URL", "MTS_PROXY_TOKEN", "OBA_BASE_URL", "OBA_API_KEY"):
+        env.pop(name, None)
+    env["XDG_CONFIG_HOME"] = str(tmp_path)
+    env.update(extra_env)
+    code = (
+        "from mts_mcp import config\n"
+        "print(config.PROXY_URL)\n"
+        "print(config.PROXY_TOKEN)\n"
+        "print(config.OBA_BASE_URL)\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=60
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout.splitlines()
+
+
+def test_proxy_url_becomes_base_url_when_no_explicit_base(tmp_path):
+    assert _config_probe(
+        tmp_path, {"MTS_PROXY_URL": "http://proxy.test:8080", "MTS_PROXY_TOKEN": "tok"}
+    ) == ["http://proxy.test:8080", "tok", "http://proxy.test:8080"]
+
+
+def test_explicit_base_url_wins_over_proxy(tmp_path):
+    assert _config_probe(
+        tmp_path,
+        {"MTS_PROXY_URL": "http://proxy.test", "OBA_BASE_URL": "https://oba.test/api"},
+    ) == ["http://proxy.test", "", "https://oba.test/api"]

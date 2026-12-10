@@ -17,16 +17,24 @@ class OBAError(RuntimeError):
 
 
 def configured() -> bool:
-    return bool(config.OBA_BASE_URL and config.OBA_API_KEY)
+    return bool(config.PROXY_URL) or bool(config.OBA_BASE_URL and config.OBA_API_KEY)
 
 
 def _get(method: str, key: str | None = None, **params):
-    api_key = key or config.OBA_API_KEY
-    if not (config.OBA_BASE_URL and api_key):
-        raise OBAError("OneBusAway real-time is not configured. Set your MTS API key first.")
-    params["key"] = api_key
-    url = f"{config.OBA_BASE_URL.rstrip('/')}/api/where/{method}.json?" + urllib.parse.urlencode(params)
-    req = urllib.request.Request(url, headers={"User-Agent": config.USER_AGENT})
+    headers = {"User-Agent": config.USER_AGENT}
+    if config.PROXY_URL and key is None:
+        # The proxy holds the MTS key; never send one from the client.
+        base = config.PROXY_URL
+        if config.PROXY_TOKEN:
+            headers["X-Proxy-Token"] = config.PROXY_TOKEN
+    else:
+        api_key = key or config.OBA_API_KEY
+        if not (config.OBA_BASE_URL and api_key):
+            raise OBAError("OneBusAway real-time is not configured. Set your MTS API key first.")
+        params["key"] = api_key
+        base = config.OBA_BASE_URL
+    url = f"{base.rstrip('/')}/api/where/{method}.json?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=20) as resp:
         payload = json.loads(resp.read().decode())
     if payload.get("code") != 200:

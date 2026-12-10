@@ -237,7 +237,10 @@ def run() -> int:
     else:
         print(_c("San Diego MTS, walking directions, schedules only.", DIM))
     print()
-    if not oba.configured() and _ask(
+    if config.PROXY_URL:
+        print(_c(f"Real-time runs through the proxy at {config.PROXY_URL}.", DIM))
+        print()
+    elif not oba.configured() and _ask(
         "Set up your MTS API key now? [Y/n] "
     ).lower() in ("", "y", "yes"):
         setup_oba_key()

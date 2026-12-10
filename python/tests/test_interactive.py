@@ -267,6 +267,25 @@ def test_run_animates_banner_only_when_enabled(monkeypatch):
     assert calls == [{"enabled": True}]
 
 
+def test_run_with_proxy_skips_key_setup(monkeypatch, capsys):
+    prompts = []
+
+    def fake_ask(prompt):
+        prompts.append(prompt)
+        return "q"
+
+    monkeypatch.setattr(config, "PROXY_URL", "http://proxy.test:8080")
+    monkeypatch.setattr(interactive, "animate_banner", lambda **kw: None)
+    monkeypatch.setattr(interactive, "_ask", fake_ask)
+
+    assert interactive.run() == 0
+
+    out = capsys.readouterr().out
+    assert "proxy" in out.lower()
+    assert prompts == ["From: "]
+    assert not any("Set up your MTS API key" in p for p in prompts)
+
+
 def test_run_uses_structured_planner_and_views(monkeypatch, capsys):
     data = SimpleNamespace(
         origin=SimpleNamespace(label="From A"),

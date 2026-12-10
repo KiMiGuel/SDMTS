@@ -56,8 +56,13 @@ def mask_secret(value: str) -> str:
 
 _file = load_config_file()
 
-# OneBusAway real-time: MTS endpoint, key from env or the config file
-OBA_BASE_URL = _resolve("OBA_BASE_URL", _file, "oba_base_url", "https://realtime.sdmts.com/api")
+# OneBusAway real-time: MTS endpoint, key from env or the config file.
+# An optional key proxy keeps the key off public clients.
+PROXY_URL = _resolve("MTS_PROXY_URL", _file, "proxy_url")
+PROXY_TOKEN = _resolve("MTS_PROXY_TOKEN", _file, "proxy_token")
+OBA_BASE_URL = _resolve(
+    "OBA_BASE_URL", _file, "oba_base_url", PROXY_URL or "https://realtime.sdmts.com/api"
+)
 OBA_API_KEY = _resolve("OBA_API_KEY", _file, "oba_api_key")
 
 TIMEZONE = "America/Los_Angeles"
