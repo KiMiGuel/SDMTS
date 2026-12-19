@@ -6,21 +6,21 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1796688513.3190072,
-    "seen": 1796698343.290772,
-    "ast_hash": "dabcf35cd814bb0d1f792fedea02975b",
+    "mtime": 1797651197.6182938,
+    "seen": 1797651210.9261873,
+    "ast_hash": "a187eaba09b95da43f8b3702e638ec5a",
     "semantic_hash": ""
   },
   "python/pyproject.toml": {
-    "mtime": 1796688513.3510082,
-    "seen": 1796698343.2907758,
-    "ast_hash": "9be4802559351874c5d8a506ca668cb2",
+    "mtime": 1797651197.6182938,
+    "seen": 1797651210.92619,
+    "ast_hash": "0f8d7fc2869c5bbe4014cbee915f71ca",
     "semantic_hash": ""
   },
   "python/src/mts_mcp/__init__.py": {
-    "mtime": 1796688513.323007,
-    "seen": 1796698343.2907782,
-    "ast_hash": "5eddc57f574a25ef50818f503e1facf5",
+    "mtime": 1796874799.4977672,
+    "seen": 1797651210.9261916,
+    "ast_hash": "d65ff02d074c440039fdb9f0d85cba4b",
     "semantic_hash": ""
   },
   "python/src/mts_mcp/__main__.py": {
@@ -30,15 +30,15 @@
     "semantic_hash": ""
   },
   "python/src/mts_mcp/cli.py": {
-    "mtime": 1796785336.1397166,
-    "seen": 1796821701.2674894,
-    "ast_hash": "dea03b8aa7128cb0b6553e4f1fdc427f",
+    "mtime": 1796874799.5257683,
+    "seen": 1797651210.926211,
+    "ast_hash": "9e807cb741ba3af80290a06c5a0eb1c8",
     "semantic_hash": ""
   },
   "python/src/mts_mcp/config.py": {
-    "mtime": 1796787384.0480928,
-    "seen": 1796821701.2674918,
-    "ast_hash": "2bb9503111a576c430153fd9b3fed9db",
+    "mtime": 1796874799.5257683,
+    "seen": 1797651210.9262128,
+    "ast_hash": "1979f34024cb7ef293752bc89c44676c",
     "semantic_hash": ""
   },
   "python/src/mts_mcp/fmt.py": {
@@ -60,21 +60,21 @@
     "semantic_hash": ""
   },
   "python/src/mts_mcp/interactive.py": {
-    "mtime": 1796821626.6695762,
-    "seen": 1796821701.2674992,
-    "ast_hash": "f8dea63265eac30d9ba70d2e71386b60",
+    "mtime": 1796884768.6235838,
+    "seen": 1797651210.9262214,
+    "ast_hash": "083a8dfda22de2500475ef764ae36a20",
     "semantic_hash": ""
   },
   "python/src/mts_mcp/mapviz.py": {
-    "mtime": 1796786970.0885859,
-    "seen": 1796821701.267501,
-    "ast_hash": "aef8c28c472e6748aa3f8c52b38782b2",
+    "mtime": 1796874799.5337687,
+    "seen": 1797651210.926223,
+    "ast_hash": "01d66a7e35d98aa1f40466743898d462",
     "semantic_hash": ""
   },
   "python/src/mts_mcp/oba.py": {
-    "mtime": 1796784223.1470473,
-    "seen": 1796784533.0121655,
-    "ast_hash": "36d4993a9042d774bb7aa88d8a121a24",
+    "mtime": 1796874799.5337687,
+    "seen": 1797651210.926225,
+    "ast_hash": "e61e7b4d56bf3f770f8b2bd852cdb3f1",
     "semantic_hash": ""
   },
   "python/src/mts_mcp/router.py": {
@@ -90,15 +90,15 @@
     "semantic_hash": ""
   },
   "python/src/mts_mcp/service.py": {
-    "mtime": 1796786920.918401,
-    "seen": 1796821701.2675083,
-    "ast_hash": "de1afd5fdb0fc80c1b71db7814235e3f",
+    "mtime": 1796874799.5617695,
+    "seen": 1797651210.9262328,
+    "ast_hash": "9f8bf3885c61df0ae7f38478fccd20a2",
     "semantic_hash": ""
   },
   "python/src/mts_mcp/timeutil.py": {
-    "mtime": 1796703295.6013126,
-    "seen": 1796703350.4223795,
-    "ast_hash": "7a2d7ea09929bcd07721f02c2d6f5963",
+    "mtime": 1797648551.9603486,
+    "seen": 1797651210.9262345,
+    "ast_hash": "c1bff378a57f624f3732f68a3ce8c507",
     "semantic_hash": ""
   },
   "python/tests/test_geocode.py": {
@@ -108,21 +108,21 @@
     "semantic_hash": ""
   },
   "python/tests/test_map.py": {
-    "mtime": 1796686894.0504847,
-    "seen": 1796698343.290803,
-    "ast_hash": "1df131b2786acaf3d00c32de3f109e41",
+    "mtime": 1796882249.0947165,
+    "seen": 1797651210.9262457,
+    "ast_hash": "d726ab2ae4f92078d80d53581a63dedd",
     "semantic_hash": ""
   },
   "python/tests/test_smoke.py": {
-    "mtime": 1796786920.918401,
-    "seen": 1796821701.2675233,
-    "ast_hash": "eb25f69fa39b30f3a9c61fd36aebfa70",
+    "mtime": 1796874799.6217718,
+    "seen": 1797651210.926251,
+    "ast_hash": "b79511122cfa12a2112a4ace26b272ef",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796823052.3820386,
-    "seen": 1796825585.520749,
-    "ast_hash": "98c1f308071397f8ab5475ece03ec6ab",
+    "mtime": 1797651186.0537744,
+    "seen": 1797651210.9262545,
+    "ast_hash": "363c885206188196a7f90e798832dfaa",
     "semantic_hash": ""
   },
   "python/requirements.txt": {
@@ -132,33 +132,81 @@
     "semantic_hash": ""
   },
   "STATUS.md": {
-    "mtime": 1796823052.408432,
-    "seen": 1796825585.520751,
-    "ast_hash": "73d15c56d96e58f783ecdfe795cc7cc8",
+    "mtime": 1797651197.6382947,
+    "seen": 1797651210.9262562,
+    "ast_hash": "35239f04415206ad74db145a9e9394ca",
     "semantic_hash": ""
   },
   "python/tests/test_cli_config.py": {
-    "mtime": 1796787384.052093,
-    "seen": 1796821701.2675118,
-    "ast_hash": "d502b6e6e04d9edbbd2ebbe37658cd68",
+    "mtime": 1796874799.5937707,
+    "seen": 1797651210.926238,
+    "ast_hash": "7f369fd0153a9d4a80d3faab7676dcef",
     "semantic_hash": ""
   },
   "python/tests/test_config.py": {
-    "mtime": 1796784125.9645004,
-    "seen": 1796784533.0121787,
-    "ast_hash": "982f9b19418acd2b2b5c90d11a85e18e",
+    "mtime": 1796882235.7862484,
+    "seen": 1797651210.9262397,
+    "ast_hash": "aa9e76a3dcfc01ca959509abf08b59a5",
     "semantic_hash": ""
   },
   "python/tests/test_interactive.py": {
-    "mtime": 1796821629.4896796,
-    "seen": 1796821701.267518,
-    "ast_hash": "195e9530cc745c8ccd19092c1b755b8c",
+    "mtime": 1796881691.9954832,
+    "seen": 1797651210.9262435,
+    "ast_hash": "80003b020cb81b1603836d4d791a8f8a",
     "semantic_hash": ""
   },
   "python/tests/test_oba.py": {
-    "mtime": 1796786693.7320652,
-    "seen": 1796821701.2675219,
-    "ast_hash": "2f0a6a60ea9f580a05bb4f834eb0f921",
+    "mtime": 1796874799.605771,
+    "seen": 1797651210.9262474,
+    "ast_hash": "1a052bf4d04b431308ec9299c612be54",
+    "semantic_hash": ""
+  },
+  ".github/workflows/ci.yml": {
+    "mtime": 1796874799.4537656,
+    "seen": 1797651210.9261715,
+    "ast_hash": "ed43b540717d669ee98b51f40fdfff68",
+    "semantic_hash": ""
+  },
+  ".github/workflows/release.yml": {
+    "mtime": 1796879083.486149,
+    "seen": 1797651210.9261782,
+    "ast_hash": "05ce50fb5ebe0fe38158f318962de2d9",
+    "semantic_hash": ""
+  },
+  "python/src/mts_mcp/proxy.py": {
+    "mtime": 1797650837.1869934,
+    "seen": 1797651210.9262266,
+    "ast_hash": "a1fd1f9f626cb8dd3fc417ad9b257de9",
+    "semantic_hash": ""
+  },
+  "python/src/mts_mcp/tui.py": {
+    "mtime": 1796884619.0778608,
+    "seen": 1797651210.926236,
+    "ast_hash": "347683fbc8a58f3e06519e95039ab7ad",
+    "semantic_hash": ""
+  },
+  "python/tests/test_proxy.py": {
+    "mtime": 1797649082.387065,
+    "seen": 1797651210.9262493,
+    "ast_hash": "2466376f9496e271d80acbc0bfaadd25",
+    "semantic_hash": ""
+  },
+  "python/tests/test_tui.py": {
+    "mtime": 1796884813.6372986,
+    "seen": 1797651210.9262528,
+    "ast_hash": "8db58aafdda0d254ff01634e9fc415d6",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/plans/2026-12-09-tui-panels-route-animation.md": {
+    "mtime": 1796829680.3612854,
+    "seen": 1797651210.9262576,
+    "ast_hash": "b6d6488cdc9d663e62fa8453e717b9da",
+    "semantic_hash": ""
+  },
+  "docs/superpowers/specs/2026-12-09-tui-panels-route-animation-design.md": {
+    "mtime": 1796828466.8491347,
+    "seen": 1797651210.9262595,
+    "ast_hash": "a1b0ca4d392a146c98d0053c7957cec2",
     "semantic_hash": ""
   },
   "package-lock.json": {
