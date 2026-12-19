@@ -6,6 +6,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
+
 from mts_mcp import proxy
 
 FAKE_SERVER_KEY = "fake-server-key"

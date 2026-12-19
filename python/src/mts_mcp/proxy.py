@@ -103,6 +103,7 @@ class ProxyHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         started = time.monotonic()
+        status = 500
         try:
             status = self._handle_get()
         except Exception:  # noqa: BLE001  # defensive: never leak a traceback carrying the key
@@ -146,7 +147,7 @@ class ProxyHandler(BaseHTTPRequestHandler):
             self._send_json(exc.code, {"error": f"upstream returned HTTP {exc.code}"})
             return exc.code
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            reason = redact(getattr(exc, "reason", exc))
+            reason = redact(str(getattr(exc, "reason", exc)))
             self._send_json(502, {"error": f"upstream unavailable: {reason}"})
             return 502
         self._send(status, content_type, body)

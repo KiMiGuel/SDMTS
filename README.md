@@ -6,7 +6,7 @@ address geocoding, and OneBusAway real-time arrivals.
 ## What it does
 
 - Plans trips over the official MTS GTFS feed, including walking and transfers between stops.
-- Resolves addresses via OpenStreetMap Nominatim, then matches MTS stop names.
+- Matches MTS stop names first, then resolves addresses via OpenStreetMap Nominatim.
 - Shows OneBusAway real-time arrivals. Set your MTS developer API key from the menu on first run, or run `mts-mcp config`.
 - Renders an itinerary as an interactive HTML map (folium).
 - Works offline for schedules once the GTFS feed is cached.
@@ -16,7 +16,7 @@ address geocoding, and OneBusAway real-time arrivals.
 ```sh
 cd python
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -e .          # installs the mts-mcp and mts-mcp-proxy commands
 mts-mcp plan "Otay Mesa Transit Center" "Iris Avenue Transit Center" --time 08:00
 mts-mcp map "Otay Mesa Transit Center" "Iris Avenue Transit Center" --time 08:00 --open
 mts-mcp                # interactive wizard
@@ -25,10 +25,10 @@ mts-mcp mapscii        # pan/zoom map in the terminal (npx mapscii)
 mts-mcp serve          # run as an MCP server (stdio)
 ```
 
-The first run downloads the MTS GTFS feed (about 15 MB) and indexes it into
+The first run downloads the MTS GTFS feed (about 5 MB) and indexes it into
 SQLite under `~/.cache/mts-oba-mcp/`. Set `MTS_MCP_DATA` to change that directory.
 
-Or use uv: `uv venv && uv pip install -e .`
+Or use uv: `uv venv && uv pip install -e . && source .venv/bin/activate`
 
 ## Configuration
 

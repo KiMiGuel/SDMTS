@@ -1,11 +1,11 @@
 # STATUS
 
 Project: SDMTS / mts-oba-mcp
-Version: 1.5.0
+Version: 1.6.0
 
 ## Current state
 - Python MCP server + CLI in `python/` (MCP SDK v2, `mcp>=2`), npm thin launcher in `bin/`.
-- Test suite: 86 passing (`python/.venv/bin/pytest -q`), ruff clean.
+- Test suite: 114 passing (`python/.venv/bin/pytest -q`), ruff clean.
 - GTFS index cache: `~/.cache/mts-oba-mcp/gtfs.sqlite`.
 - Trip planner returns up to 4 alternatives by default, with a 2 min transfer
   buffer and a 5 min arrival buffer shown on each itinerary.
@@ -23,6 +23,10 @@ Version: 1.5.0
 - Menu wizard asks "When are you travelling?" after `To:` with an explicit
   leave-at (default) / arrive-by choice; blank arrive-by falls back to
   leaving now.
+- Time input accepts the day word on either side and spaced AM/PM:
+  `8:10am tomorrow`, `8:10 am tomorrow`, `tomorrow 8:10am`.
+- Proxy request logging is robust: `status` is initialized before the request
+  handler runs, and `redact()` always receives a string.
 
 ## Known issues
 - OpenCode `mts-transit` MCP: resolved. The MCP SDK v2 server refuses the

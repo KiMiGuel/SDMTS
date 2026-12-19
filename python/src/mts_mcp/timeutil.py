@@ -30,6 +30,11 @@ def parse_when(when: str | None) -> tuple[date, int]:
         base, w = n.date(), w[5:].strip()
     elif low.startswith("tonight"):
         base, w = n.date(), w[7:].strip() or "20:00"
+    else:
+        # Accept the day word at the end too ("8:10am tomorrow").
+        for word in ("tomorrow", "today", "tonight"):
+            if low.endswith(f" {word}"):
+                return parse_when(f"{word} {w[:-len(word)].strip()}")
 
     if not w:
         return base or n.date(), 8 * 3600
