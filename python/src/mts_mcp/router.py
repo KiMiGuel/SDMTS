@@ -34,8 +34,13 @@ class StopIndex:
         self.grid: dict[tuple[int, int], list[tuple[str, str, float, float]]] = {}
         for s in stops:
             self.grid.setdefault((int(s[2] // cell_deg), int(s[3] // cell_deg)), []).append(s)
+        self._near_cache: dict[tuple[float, float, float], list[tuple[float, tuple[str, str, float, float]]]] = {}
 
     def near(self, lat: float, lon: float, radius_m: float) -> list[tuple[float, tuple[str, str, float, float]]]:
+        cache_key = (lat, lon, radius_m)
+        cached = self._near_cache.get(cache_key)
+        if cached is not None:
+            return cached
         deg_lat = radius_m / 111320.0
         deg_lon = radius_m / (111320.0 * max(math.cos(math.radians(lat)), 1e-6))
         n_lat = int(deg_lat // self.cell) + 1
@@ -49,6 +54,7 @@ class StopIndex:
                     if d <= radius_m:
                         out.append((d, s))
         out.sort(key=lambda x: x[0])
+        self._near_cache[cache_key] = out
         return out
 
 

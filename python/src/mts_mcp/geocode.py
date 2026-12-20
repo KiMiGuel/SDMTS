@@ -15,6 +15,7 @@ _VIEWBOX = [(32.40, -117.45), (33.25, -116.55)]
 _geocoder = Nominatim(user_agent=config.USER_AGENT, timeout=20)
 # Nominatim's usage policy: at most one request per second.
 _geocode = RateLimiter(_geocoder.geocode, min_delay_seconds=1.1)
+_nominatim_cache: dict[tuple[str, int], list[Place]] = {}
 
 
 @dataclass
@@ -27,6 +28,9 @@ class Place:
 
 
 def _nominatim(query: str, limit: int) -> list[Place]:
+    key = (query.casefold(), limit)
+    if key in _nominatim_cache:
+        return list(_nominatim_cache[key])
     try:
         results = _geocode(query, exactly_one=False, limit=limit, viewbox=_VIEWBOX)
     except (GeopyError, OSError, ValueError):
@@ -35,11 +39,15 @@ def _nominatim(query: str, limit: int) -> list[Place]:
         return []
     if not isinstance(results, list):
         results = [results]
-    return [
+    places = [
         Place(r.address, r.latitude, r.longitude, "address")
         for r in results
         if r.latitude is not None and r.longitude is not None
     ]
+    if len(_nominatim_cache) >= 256:
+        _nominatim_cache.pop(next(iter(_nominatim_cache)))
+    _nominatim_cache[key] = places
+    return list(places)
 
 
 def geocode(query: str, feed=None, limit: int = 5) -> list[Place]:
@@ -59,8 +67,9 @@ def geocode(query: str, feed=None, limit: int = 5) -> list[Place]:
                 return [Place(f"{lat:.5f}, {lon:.5f}", lat, lon, "coords")]
 
     out: list[Place] = []
+    exact: list[Place] = []
     if feed is not None:
-        exact, partial = [], []
+        partial: list[Place] = []
         for stop_id, name, lat, lon in feed.search_stops(q, limit):
             place = Place(name, lat, lon, "stop", stop_id)
             if q.lower() == name.lower():
@@ -69,6 +78,6 @@ def geocode(query: str, feed=None, limit: int = 5) -> list[Place]:
                 partial.append(place)
         out = exact + partial
 
-    if len(out) < limit:
+    if not exact and len(out) < limit:
         out.extend(_nominatim(q, limit - len(out)))
     return out[:limit]
