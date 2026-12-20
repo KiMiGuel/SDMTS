@@ -43,6 +43,28 @@ def test_resolve_prefers_env_then_file_then_default(monkeypatch):
     assert config._resolve("MTS_TEST_VALUE", {}, "v", "d") == "d"
 
 
+def test_env_file_reads_known_keys_and_never_overrides(tmp_path, monkeypatch):
+    p = tmp_path / ".env"
+    p.write_text(
+        "# comment\n"
+        "export MTS_PROXY_URL='http://proxy.test:8080'\n"
+        'OBA_API_KEY="from-file"\n'
+        "PATH=/evil\n"
+        "MTS_PROXY_TOKEN=plain # trailing comment\n"
+    )
+    monkeypatch.setenv("OBA_API_KEY", "from-env")
+    monkeypatch.delenv("MTS_PROXY_URL", raising=False)
+    monkeypatch.delenv("MTS_PROXY_TOKEN", raising=False)
+    real_path = os.environ["PATH"]
+
+    config._load_env_file(p)
+
+    assert os.environ["MTS_PROXY_URL"] == "http://proxy.test:8080"
+    assert os.environ["MTS_PROXY_TOKEN"] == "plain"
+    assert os.environ["OBA_API_KEY"] == "from-env"
+    assert os.environ["PATH"] == real_path
+
+
 def test_mask_secret():
     assert config.mask_secret("") == "(not set)"
     assert config.mask_secret("short") == "*****"

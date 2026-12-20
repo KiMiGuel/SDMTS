@@ -33,10 +33,14 @@ Or use uv: `uv venv && uv pip install -e . && source .venv/bin/activate`
 ## Configuration
 
 `mts-mcp config` saves your MTS API key in `~/.config/mts-oba-mcp/config.json`
-(directory `0700`, file `0600`). Environment variables take precedence:
+(directory `0700`, file `0600`). A `.env` file is loaded at startup too, from
+the working directory or `~/.config/mts-oba-mcp/.env` (or the path in
+`MTS_MCP_ENV_FILE`). Only `MTS_*` and `OBA_*` keys are read, quoted values are
+accepted, and real environment variables take precedence:
 
 | Variable | Purpose |
 | --- | --- |
+| `MTS_MCP_ENV_FILE` | Load this `.env` file instead of the default locations |
 | `MTS_MCP_DATA` | Cache directory for the GTFS feed and SQLite index |
 | `MTS_GTFS_URL` | Override the GTFS feed URL |
 | `OBA_BASE_URL` | OneBusAway base URL (default `https://realtime.sdmts.com/api`) |

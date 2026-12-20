@@ -1,11 +1,11 @@
 # STATUS
 
 Project: SDMTS / mts-oba-mcp
-Version: 1.6.0
+Version: 1.7.0
 
 ## Current state
 - Python MCP server + CLI in `python/` (MCP SDK v2, `mcp>=2`), npm thin launcher in `bin/`.
-- Test suite: 114 passing (`python/.venv/bin/pytest -q`), ruff clean.
+- Test suite: 115 passing (`python/.venv/bin/pytest -q`), ruff clean.
 - GTFS index cache: `~/.cache/mts-oba-mcp/gtfs.sqlite`.
 - Trip planner returns up to 4 alternatives by default, with a 2 min transfer
   buffer and a 5 min arrival buffer shown on each itinerary.
@@ -27,6 +27,10 @@ Version: 1.6.0
   `8:10am tomorrow`, `8:10 am tomorrow`, `tomorrow 8:10am`.
 - Proxy request logging is robust: `status` is initialized before the request
   handler runs, and `redact()` always receives a string.
+- Config loads a `.env` file (working directory or `~/.config/mts-oba-mcp/.env`,
+  or `MTS_MCP_ENV_FILE`) for `MTS_*`/`OBA_*` keys; the real environment wins.
+- Menu opens the terminal map automatically in a TTY instead of prompting.
+  mapscii 0.3.1 has no start-position flag, so it opens at its default view.
 
 ## Known issues
 - OpenCode `mts-transit` MCP: resolved. The MCP SDK v2 server refuses the

@@ -303,7 +303,7 @@ def run() -> int:
                 print(result_panel)
             print(_c("q: quit at From   y: open map   Enter: plan another", DIM))
         print()
-        if _ask(_c("🗺️  Open the map in your terminal? [y/N] ", CYAN)).lower() in ("y", "yes"):
+        if sys.stdin.isatty() and sys.stdout.isatty():
             open_mapscii()
         if _ask(_c("🔄 Plan another trip? [Y/n] ", CYAN)).lower() in ("n", "no"):
             return 0

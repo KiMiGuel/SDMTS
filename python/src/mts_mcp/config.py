@@ -18,6 +18,37 @@ CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / 
 CONFIG_PATH = CONFIG_DIR / "config.json"
 
 
+def _load_env_file(path: Path) -> None:
+    """Load KEY=VALUE pairs from a .env file into os.environ; the real env wins."""
+    try:
+        lines = path.read_text().splitlines()
+    except OSError:
+        return
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[7:].strip()
+        key, sep, value = line.partition("=")
+        key, value = key.strip(), value.strip()
+        if not sep or not key.startswith(("MTS_", "OBA_")):
+            continue
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+            value = value[1:-1]
+        elif " #" in value:
+            value = value.split(" #", 1)[0].rstrip()
+        os.environ.setdefault(key, value)
+
+
+_env_file = os.environ.get("MTS_MCP_ENV_FILE")
+if _env_file:
+    _load_env_file(Path(_env_file))
+else:
+    _load_env_file(Path.cwd() / ".env")
+    _load_env_file(CONFIG_DIR / ".env")
+
+
 def load_config_file(path: Path | None = None) -> dict:
     try:
         data = json.loads((path or CONFIG_PATH).read_text())
