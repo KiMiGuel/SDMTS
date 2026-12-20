@@ -197,8 +197,18 @@ def test_encoded_traversal_and_slashes_are_404(make_proxy, upstream, path):
 
 def test_main_requires_key(monkeypatch, capsys):
     monkeypatch.delenv("MTS_OBA_KEY", raising=False)
+    monkeypatch.setattr(proxy.config, "OBA_API_KEY", "")
     assert proxy.main() == 2
     assert "MTS_OBA_KEY" in capsys.readouterr().err
+
+
+def test_proxy_key_prefers_explicit_key_then_public_fallback(monkeypatch):
+    monkeypatch.setattr(proxy.config, "OBA_API_KEY", "public-key")
+    monkeypatch.setenv("MTS_OBA_KEY", "server-key")
+    assert proxy.proxy_key() == "server-key"
+
+    monkeypatch.delenv("MTS_OBA_KEY")
+    assert proxy.proxy_key() == "public-key"
 
 
 def test_upstream_error_is_json_without_any_key(make_proxy):

@@ -26,6 +26,8 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from . import config  # loads .env into os.environ on import
+
 DEFAULT_UPSTREAM = "https://realtime.sdmts.com/api"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8080
@@ -204,8 +206,13 @@ class ProxyServer(ThreadingHTTPServer):
         return f"{self.upstream}{path}?{urllib.parse.urlencode(pairs)}"
 
 
+def proxy_key() -> str:
+    """Upstream key: MTS_OBA_KEY, else the shared public key from config/.env."""
+    return os.environ.get("MTS_OBA_KEY", "").strip() or config.OBA_API_KEY.strip()
+
+
 def main() -> int:
-    key = os.environ.get("MTS_OBA_KEY", "").strip()
+    key = proxy_key()
     if not key:
         print(
             "mts-mcp-proxy: MTS_OBA_KEY is not set; export the MTS OneBusAway API key and retry",
