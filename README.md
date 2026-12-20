@@ -55,7 +55,7 @@ For development, install into a virtual environment instead:
 ```sh
 cd python
 python -m venv .venv && source .venv/bin/activate
-pip install -e .
+pip install -e . pytest
 pytest -q
 ```
 
