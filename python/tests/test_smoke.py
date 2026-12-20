@@ -33,6 +33,12 @@ def test_parse_when():
     assert secs == 7 * 3600 + 14 * 60
     d, secs = parse_when("7:14 pm")
     assert secs == 19 * 3600 + 14 * 60
+    d, secs = parse_when("8am")
+    assert secs == 8 * 3600
+    d, secs = parse_when("8 PM")
+    assert secs == 20 * 3600
+    d, secs = parse_when("12am")
+    assert secs == 0
     d, secs = parse_when("12:30am")
     assert secs == 30 * 60
     d, secs = parse_when("2026-12-08 7:14AM")
@@ -42,6 +48,16 @@ def test_parse_when():
 def test_fmt_time():
     assert fmt_time(8 * 3600 + 5 * 60) == "8:05 AM"
     assert fmt_time(25 * 3600) == "1:00 AM (+1d)"
+
+
+def test_local_seconds_converts_epoch_to_pacific():
+    from datetime import datetime, timezone
+
+    from mts_mcp.timeutil import local_seconds
+
+    # 2026-12-20 14:02 UTC is 06:02 in San Diego (PST, UTC-8).
+    epoch_ms = datetime(2026, 12, 20, 14, 2, tzinfo=timezone.utc).timestamp() * 1000
+    assert local_seconds(epoch_ms) == 6 * 3600 + 2 * 60
 
 
 def test_plan_otay_mesa_to_iris():
@@ -64,10 +80,23 @@ def test_plan_otay_mesa_to_iris():
     assert it.duration > 0
 
 
-def test_departures_merge_platforms_for_shared_station_name():
-    """Stations with several stop entries (e.g. America Plaza) must include all platforms."""
-    from mts_mcp import service
+def test_oba_stop_ids_map_from_gtfs_stop_codes():
+    """GTFS stop_code + MTS_ prefix is the OneBusAway stop id used by the realtime API."""
+    from mts_mcp.gtfs import Feed
 
+    feed = Feed.open()
+    try:
+        ids = feed.oba_stop_ids("Union Grantville Station")
+    finally:
+        feed.close()
+    assert ids and all(i.startswith("MTS_") for i in ids)
+
+
+def test_departures_merge_platforms_for_shared_station_name(monkeypatch):
+    """Stations with several stop entries (e.g. America Plaza) must include all platforms."""
+    from mts_mcp import oba, service
+
+    monkeypatch.setattr(oba, "configured", lambda: False)
     text = service.departures_text("America Plaza", "Blue", "08:00", 5)
     assert "Route Blue" in text
 

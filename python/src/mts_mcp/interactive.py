@@ -237,8 +237,8 @@ def _ask_timing() -> tuple[str, str]:
     print(f"  {_c('2)', MAGENTA)} Arrive by a time")
     choice = _ask(f"{_c('Choice [1]:', CYAN)} ")
     if choice == "2":
-        return "", _ask(f"{_c('🏁 Arrive by (e.g. 8:30 or tomorrow 7:30):', MAGENTA)} ")
-    return _ask(f"{_c('🕘 Leave at (blank = now, e.g. 8:00 or tomorrow 7:30):', CYAN)} "), ""
+        return "", _ask(f"{_c('🏁 Arrive by (e.g. 8:30, 8:30pm or tomorrow 7:30am):', MAGENTA)} ")
+    return _ask(f"{_c('🕘 Leave at (blank = now, e.g. 8:00, 8am or tomorrow 7:30pm):', CYAN)} "), ""
 
 
 def open_mapscii() -> int:

@@ -10,7 +10,7 @@ from .fmt import fmt_itinerary, fmt_time
 from .gtfs import Feed
 from .mapviz import render_trip_ascii, render_trip_map, route_cells
 from .router import StopIndex, haversine
-from .timeutil import now, parse_when
+from .timeutil import local_seconds, now, parse_when
 
 MODE = {0: "Trolley", 1: "Trolley", 2: "Rail", 3: "Bus", 4: "Ferry", 11: "Trolley"}
 
@@ -131,6 +131,7 @@ def departures_text(stop_query: str, route: str = "", at: str = "now", limit: in
             rows.extend(feed.departures(sid, d, secs, limit, route))
         rows.sort(key=lambda r: r[2])
         rows = rows[:limit]
+        oba_ids = feed.oba_stop_ids(stop_name)
     finally:
         feed.close()
     lines = [f"Departures from {stop_name} on {d:%a %b %d} after {fmt_time(secs)}:"]
@@ -142,13 +143,21 @@ def departures_text(stop_query: str, route: str = "", at: str = "now", limit: in
         lines.append("")
         lines.append("Real-time:")
         try:
-            for a in oba.arrivals(stop_id)[:limit]:
+            realtime: list[dict] = []
+            for oid in oba_ids:
+                realtime.extend(oba.arrivals(oid))
+            realtime.sort(
+                key=lambda a: a.get("predictedArrivalTime") or a.get("scheduledArrivalTime") or 0
+            )
+            if not realtime:
+                lines.append("- none reported")
+            for a in realtime[:limit]:
                 pred = a.get("predictedArrivalTime") or a.get("scheduledArrivalTime")
                 mins = a.get("minutes")
                 label = a.get("routeShortName") or a.get("routeId")
                 head = a.get("tripHeadsign", "")
-                secs_pred = int(pred) // 1000 if pred else None
-                when = fmt_time(secs_pred % 86400) if secs_pred else "?"
+                secs_pred = int(pred) if pred else None
+                when = fmt_time(local_seconds(secs_pred)) if secs_pred else "?"
                 lines.append(f"- {label} toward {head}: {when}" + (f" ({mins} min)" if mins is not None else ""))
         except oba.OBAError as exc:
             lines.append(f"- unavailable: {exc}")

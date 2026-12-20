@@ -11,6 +11,12 @@ def now() -> datetime:
     return datetime.now(ZoneInfo(config.TIMEZONE))
 
 
+def local_seconds(epoch_ms: int | float) -> int:
+    """Seconds since local midnight for an epoch timestamp in milliseconds."""
+    dt = datetime.fromtimestamp(epoch_ms / 1000, ZoneInfo(config.TIMEZONE))
+    return dt.hour * 3600 + dt.minute * 60
+
+
 def parse_when(when: str | None) -> tuple[date, int]:
     """Return (service_date, seconds since midnight).
 
@@ -59,11 +65,17 @@ def parse_when(when: str | None) -> tuple[date, int]:
             _, secs = parse_when(parts[1])
             return d, secs
 
-    if ":" in w:
-        hm, ampm = w.replace(" ", "").lower(), ""
-        if hm.endswith(("am", "pm")):
-            hm, ampm = hm[:-2], hm[-2:]
+    hm = w.replace(" ", "").lower()
+    ampm = ""
+    if hm.endswith(("am", "pm")):
+        hm, ampm = hm[:-2], hm[-2:]
+    if ":" in hm:
         h, m = hm.split(":")[:2]
+    elif ampm and hm.isdigit():
+        h, m = hm, "0"
+    else:
+        h = m = ""
+    if h:
         hh, mm = int(h), int(m)
         if ampm:
             hh = hh % 12 + (12 if ampm == "pm" else 0)

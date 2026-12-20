@@ -28,7 +28,7 @@ def _proxy_base() -> bool:
     )
 
 
-def _get(method: str, key: str | None = None, **params):
+def _get(method: str, resource_id: str | None = None, key: str | None = None, **params):
     headers = {"User-Agent": config.USER_AGENT}
     if key is None and _proxy_base():
         # The proxy holds the MTS key; never send one from the client.
@@ -41,7 +41,8 @@ def _get(method: str, key: str | None = None, **params):
             raise OBAError("OneBusAway real-time is not configured. Set your MTS API key first.")
         params["key"] = api_key
         base = config.OBA_BASE_URL
-    url = f"{base.rstrip('/')}/api/where/{method}.json?" + urllib.parse.urlencode(params)
+    path = method if resource_id is None else f"{method}/{resource_id}"
+    url = f"{base.rstrip('/')}/api/where/{path}.json?" + urllib.parse.urlencode(params)
     req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=20) as resp:
         payload = json.loads(resp.read().decode())
@@ -64,7 +65,7 @@ def check_key(key: str) -> tuple[bool, str]:
 
 
 def arrivals(stop_id: str) -> list[dict]:
-    data = _get("arrivals-and-departures-for-stop", stopId=stop_id)
+    data = _get("arrivals-and-departures-for-stop", stop_id)
     return data.get("entry", {}).get("arrivalsAndDepartures", [])
 
 

@@ -18,12 +18,15 @@ from typing import ClassVar
 
 from . import config
 
+SCHEMA_VERSION = 2
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS stops (
     stop_id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     lat REAL NOT NULL,
-    lon REAL NOT NULL
+    lon REAL NOT NULL,
+    stop_code TEXT
 );
 CREATE TABLE IF NOT EXISTS routes (
     route_id TEXT PRIMARY KEY,
@@ -93,13 +96,24 @@ def download_feed(force: bool = False) -> Path:
     return config.GTFS_ZIP
 
 
+def _schema_version(path: Path) -> int:
+    conn = sqlite3.connect(path)
+    try:
+        return int(conn.execute("PRAGMA user_version").fetchone()[0])
+    except sqlite3.Error:
+        return -1
+    finally:
+        conn.close()
+
+
 def build_db(force: bool = False) -> Path:
-    """Index the GTFS zip into SQLite (idempotent, rebuilds when the zip changes)."""
+    """Index the GTFS zip into SQLite (idempotent, rebuilds when the zip or schema changes)."""
     zip_path = download_feed()
     if (
         config.DB_PATH.exists()
         and not force
         and config.DB_PATH.stat().st_mtime >= zip_path.stat().st_mtime
+        and _schema_version(config.DB_PATH) == SCHEMA_VERSION
     ):
         return config.DB_PATH
 
@@ -109,6 +123,7 @@ def build_db(force: bool = False) -> Path:
     conn = sqlite3.connect(tmp)
     conn.execute("PRAGMA journal_mode=OFF")
     conn.execute("PRAGMA synchronous=OFF")
+    conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
     conn.executescript(SCHEMA)
 
     with zipfile.ZipFile(zip_path) as z:
@@ -119,9 +134,10 @@ def build_db(force: bool = False) -> Path:
                 yield from csv.DictReader(io.TextIOWrapper(fh, "utf-8-sig"))
 
         conn.executemany(
-            "INSERT OR REPLACE INTO stops VALUES (?,?,?,?)",
+            "INSERT OR REPLACE INTO stops (stop_id, name, lat, lon, stop_code) VALUES (?,?,?,?,?)",
             (
-                (r["stop_id"], r["stop_name"], float(r["stop_lat"]), float(r["stop_lon"]))
+                (r["stop_id"], r["stop_name"], float(r["stop_lat"]), float(r["stop_lon"]),
+                 r.get("stop_code", ""))
                 for r in rows("stops.txt")
             ),
         )
@@ -213,6 +229,18 @@ class Feed:
         return self.conn.execute(
             "SELECT stop_id, name, lat, lon FROM stops WHERE stop_id=?", (stop_id,)
         ).fetchone()
+
+    def oba_stop_ids(self, name: str) -> list[str]:
+        """OneBusAway stop ids for every platform sharing a stop name, busiest first."""
+        rows = self.conn.execute(
+            """SELECT s.stop_code FROM stops s
+               LEFT JOIN stop_times st ON st.stop_id = s.stop_id
+               WHERE s.name=? AND s.stop_code IS NOT NULL AND s.stop_code<>''
+               GROUP BY s.stop_id
+               ORDER BY COUNT(st.trip_id) DESC, s.stop_id""",
+            (name,),
+        )
+        return [f"MTS_{row[0]}" for row in rows]
 
     def search_stops(self, query: str, limit: int = 10) -> list[tuple[str, str, float, float]]:
         rows = self.conn.execute(

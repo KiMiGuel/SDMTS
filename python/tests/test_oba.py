@@ -117,6 +117,19 @@ def test_get_with_explicit_key_ignores_proxy(monkeypatch):
     assert "x-proxy-token" not in seen["headers"]
 
 
+def test_arrivals_uses_path_style_stop_resource(monkeypatch):
+    seen = _record_request(
+        monkeypatch,
+        payload=b'{"code": 200, "data": {"entry": {"arrivalsAndDepartures": [{"routeShortName": "1"}]}}}',
+    )
+    monkeypatch.setattr(oba.config, "OBA_BASE_URL", "https://example.test/api")
+    monkeypatch.setattr(oba.config, "OBA_API_KEY", "global-key")
+    monkeypatch.setattr(oba.config, "PROXY_URL", "")
+
+    assert oba.arrivals("MTS_75060") == [{"routeShortName": "1"}]
+    assert "/api/where/arrivals-and-departures-for-stop/MTS_75060.json?" in seen["url"]
+
+
 def test_configured_true_with_proxy_alone(monkeypatch):
     monkeypatch.setattr(oba.config, "PROXY_URL", "http://proxy.test")
     monkeypatch.setattr(oba.config, "OBA_BASE_URL", "")
