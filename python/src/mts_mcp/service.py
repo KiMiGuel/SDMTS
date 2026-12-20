@@ -156,8 +156,7 @@ def departures_text(stop_query: str, route: str = "", at: str = "now", limit: in
                 mins = a.get("minutes")
                 label = a.get("routeShortName") or a.get("routeId")
                 head = a.get("tripHeadsign", "")
-                secs_pred = int(pred) if pred else None
-                when = fmt_time(local_seconds(secs_pred)) if secs_pred else "?"
+                when = fmt_time(local_seconds(pred)) if pred else "?"
                 lines.append(f"- {label} toward {head}: {when}" + (f" ({mins} min)" if mins is not None else ""))
         except oba.OBAError as exc:
             lines.append(f"- unavailable: {exc}")

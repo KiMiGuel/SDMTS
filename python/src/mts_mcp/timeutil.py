@@ -69,13 +69,8 @@ def parse_when(when: str | None) -> tuple[date, int]:
     ampm = ""
     if hm.endswith(("am", "pm")):
         hm, ampm = hm[:-2], hm[-2:]
-    if ":" in hm:
-        h, m = hm.split(":")[:2]
-    elif ampm and hm.isdigit():
-        h, m = hm, "0"
-    else:
-        h = m = ""
-    if h:
+    if ":" in hm or (ampm and hm.isdigit()):
+        h, m = hm.split(":", 1) if ":" in hm else (hm, "0")
         hh, mm = int(h), int(m)
         if ampm:
             hh = hh % 12 + (12 if ampm == "pm" else 0)
